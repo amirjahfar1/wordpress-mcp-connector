@@ -2,6 +2,12 @@
 
 ---
 
+## [3.10.2] - 2026-12-14
+
+No code changes. A release for testing updates from the Plugins screen and the settings page.
+
+---
+
 ## [3.10.1] - 2026-12-14
 
 ### Added
