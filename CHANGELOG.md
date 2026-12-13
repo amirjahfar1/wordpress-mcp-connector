@@ -2,7 +2,9 @@
 
 ---
 
-## [3.9.0] - Unreleased (tested on a local WordPress 7.2 with WooCommerce 11.4 beta and either Yoast SEO 29.0 or Rank Math 1.0.284; not tested on a live site)
+## [3.9.0] - 2026-12-14
+
+Tested on a local WordPress 7.2 with WooCommerce 11.4 beta and either Yoast SEO 29.0 or Rank Math 1.0.284; not tested on a live site. WPBakery tools were not tested with the real WPBakery plugin.
 
 ### Behaviour changes to check before updating a site
 - On Yoast sites the older SEO writers (`wmc/set-post-seo`, `set-term-seo`, `update-post-seo-meta`, `set-canonical-url`, `set-post-robots`, `set-open-graph` and similar) now use the Yoast tools and their settings toggles.
@@ -22,7 +24,7 @@
 
 ---
 
-## [3.8.0] - Unreleased (tested on a local WordPress 7.2 + Rank Math 1.0.284; not tested with WooCommerce, real WPBakery or a live site)
+## [3.8.0] - released as part of 3.9.0
 
 ### Behaviour changes to check before updating a site
 - Execute PHP, file read/write, WP-CLI, database search-replace and plugin/theme install are now **off** until enabled in settings.

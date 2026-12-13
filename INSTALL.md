@@ -108,16 +108,7 @@ wp plugin list
 
 ## Updating the Plugin
 
-### From Git
-```bash
-cd /wp-content/plugins/wordpress-mcp-connector
-git pull origin main
-```
-
-### From WordPress Admin
-- WordPress will notify you of updates
-- Click **Update** button
-- Plugin will auto-update
+The plugin does not update itself. Follow [Updating in the README](README.md#updating).
 
 ## Uninstallation
 

@@ -3,7 +3,7 @@
 This guide walks you through connecting Claude to your WordPress site, step by step. It assumes you've never used a terminal before — every command is explained before you run it.
 
 There are two things you're setting up:
-1. **The WordPress plugin** — installed on your website, gives Claude 171 abilities to control it.
+1. **The WordPress plugin** — installed on your website, gives Claude up to 190 tools to control it.
 2. **Node.js** — installed on *your computer* (the one running Claude), so Claude can talk to your site using the `@automattic/mcp-wordpress-remote` connector.
 
 No Python, no Composer, no database setup is required for normal use — those only matter if you're contributing code to this plugin (see the note at the end).
@@ -56,7 +56,7 @@ Pick whichever of these you're comfortable with:
 
 ### Option A — Upload a ZIP from WordPress Admin (easiest, no terminal needed)
 
-1. Go to [github.com/amirjahfar1/wordpress-mcp-connector/releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) and download the ZIP for the latest release.
+1. Go to [github.com/amirjahfar1/wordpress-mcp-connector/releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) and download **wordpress-mcp-connector.zip** from the latest release (not "Source code").
 2. In your WordPress admin, go to **Plugins → Add New → Upload Plugin**.
 3. Choose the ZIP file you downloaded, click **Install Now**, then **Activate**.
 
@@ -84,6 +84,10 @@ Then activate it from **Plugins → Installed Plugins** as in Option B.
 | WordPress | 6.9+ |
 | PHP | 7.4+ |
 | WooCommerce | 5.0+ (optional — only if you want WooCommerce abilities) |
+| Rank Math or Yoast SEO | optional — needed for their SEO tools |
+| WPBakery Page Builder | optional — needed for the page editing tools |
+
+Already have an older version? See [Updating](README.md#updating).
 
 If activation fails with a version error, ask your hosting provider to update WordPress/PHP — most hosts do this from their control panel with no code involved.
 
