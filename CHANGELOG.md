@@ -2,6 +2,13 @@
 
 ---
 
+## [3.10.1] - 2026-12-14
+
+### Added
+- **Check for updates** button on the MCP Connector settings page, with an **Update now** link when a newer version is waiting.
+
+---
+
 ## [3.10.0] - 2026-12-14
 
 ### Added

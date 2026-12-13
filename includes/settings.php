@@ -302,8 +302,13 @@ class WMC_Settings {
 				<div class="wmc-header-right">
 					<a href="https://github.com/amirjahfar1/wordpress-mcp-connector" target="_blank" class="wmc-btn-ghost">📖 GitHub</a>
 					<a href="<?php echo esc_url( rest_url( 'wmc/v1/diagnose' ) ); ?>" target="_blank" class="wmc-btn-ghost">🔎 Diagnose</a>
+					<?php if ( current_user_can( 'update_plugins' ) ) : ?>
+						<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wmc_check_update' ), 'wmc_check_update' ) ); ?>" class="wmc-btn-ghost">🔄 Check for updates</a>
+					<?php endif; ?>
 				</div>
 			</div>
+
+			<?php do_action( 'wmc_settings_notices' ); ?>
 
 			<!-- APPLICATION PASSWORD CARD -->
 			<?php
