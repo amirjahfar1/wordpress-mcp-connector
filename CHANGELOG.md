@@ -2,6 +2,23 @@
 
 ---
 
+## [3.8.0] - Unreleased (tested on a local WordPress 7.2 + Rank Math 1.0.284; not tested with WooCommerce, real WPBakery or a live site)
+
+### Behaviour changes to check before updating a site
+- Execute PHP, file read/write, WP-CLI, database search-replace and plugin/theme install are now **off** until enabled in settings.
+- Usage tracking is off unless `define( 'WMC_ALLOW_TRACKING', true );` is set.
+- Unknown parameters are rejected, and failed operations now return errors.
+- Reading drafts, users and media now needs the matching capability; edits are checked against the specific object.
+- SVG is no longer force-allowed by the plugin.
+
+### Added
+- `wmc/inspect-post`, `wmc/rankmath-*` tools, `wmc/wpbakery-*` tools, settings groups for them, two skills.
+
+### Fixed
+- Fatal error in assign-woo-product-categories; HTML stripped from product category descriptions; new reviews saved as hidden.
+- Schema markup XSS and lost backslashes; public database backups; "Disable All" re-enabling everything.
+- Missing admin includes for category and user tools; widget update overwriting all instances; post meta keys being lowercased.
+
 ## v3.7.0 — 2026-07-14
 
 ### Added — 13 SEO Skills + Non-Technical Setup Guide

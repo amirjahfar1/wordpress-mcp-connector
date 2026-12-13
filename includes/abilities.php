@@ -1799,6 +1799,8 @@ class WMC_Abilities {
 			);
 		}
 
+		require_once ABSPATH . 'wp-admin/includes/taxonomy.php';
+
 		$result = wp_insert_category( array(
 			'cat_name'             => $input['name'],
 			'category_description' => $input['description'] ?? '',
@@ -1839,6 +1841,8 @@ class WMC_Abilities {
 			$update_data['category_description'] = $input['description'];
 		}
 
+		require_once ABSPATH . 'wp-admin/includes/taxonomy.php';
+
 		$result = wp_update_category( $update_data );
 
 		if ( is_wp_error( $result ) ) {
@@ -1862,6 +1866,8 @@ class WMC_Abilities {
 		if ( ! self::is_enabled( 'categories', 'write' ) ) {
 			return self::get_disabled_error( 'Delete' );
 		}
+
+		require_once ABSPATH . 'wp-admin/includes/taxonomy.php';
 
 		$result = wp_delete_category( $input['id'] );
 
@@ -2668,6 +2674,7 @@ class WMC_Abilities {
 		}
 
 		$reassign_to = $input['reassign_to'] ?? null;
+		require_once ABSPATH . 'wp-admin/includes/user.php';
 		$result      = wp_delete_user( $input['id'], $reassign_to );
 
 		if ( ! $result ) {
@@ -3036,7 +3043,17 @@ class WMC_Abilities {
 			return self::get_disabled_error( 'Update' );
 		}
 
-		update_option( 'widget_' . $input['widget_id'], $input['option_value'] );
+		if ( ! isset( $input['option_value'] ) ) {
+			return array( 'success' => false, 'message' => 'option_value is required; nothing was changed.' );
+		}
+		// Change one key only, so the other widget instances are kept.
+		$value   = $input['option_value'];
+		$current = get_option( 'widget_' . $input['widget_id'], array() );
+		if ( isset( $input['option_key'] ) && '' !== $input['option_key'] && is_array( $current ) ) {
+			$current[ $input['option_key'] ] = $value;
+			$value                           = $current;
+		}
+		update_option( 'widget_' . $input['widget_id'], $value );
 
 		return array(
 			'success'       => true,

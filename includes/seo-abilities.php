@@ -1042,7 +1042,7 @@ class WMC_SEO_Abilities {
 		$schema = self::build_schema( $schema_type, $schema_data, $post );
 		if ( is_wp_error( $schema ) ) return array( 'success' => false, 'message' => $schema->get_error_message() );
 
-		update_post_meta( $post_id, '_wmc_schema_markup', wp_json_encode( $schema ) );
+		update_post_meta( $post_id, '_wmc_schema_markup', wp_slash( wp_json_encode( $schema ) ) );
 
 		return array(
 			'success'     => true,
@@ -1622,7 +1622,7 @@ add_action( 'wp_head', function() {
 	if ( ! $post_id ) return;
 	$schema = get_post_meta( $post_id, '_wmc_schema_markup', true );
 	if ( empty( $schema ) ) return;
-	echo '<script type="application/ld+json">' . wp_json_encode( json_decode( $schema ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . "\n";
+	echo '<script type="application/ld+json">' . wp_json_encode( json_decode( $schema ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) . '</script>' . "\n";
 } );
 
 // ================================================================

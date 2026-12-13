@@ -2,8 +2,8 @@
 /**
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
- * Description: Exposes 171 abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.7.0
+ * Description: Exposes WordPress, WooCommerce, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, permalink/slug management, and product importing from other WooCommerce stores.
+ * Version: 3.8.0
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
  * License: GPL-2.0-or-later
@@ -18,17 +18,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.7.0' );
+define( 'WMC_VERSION', '3.8.0' );
 
 /**
  * Load the abilities and settings files
  */
 require_once WMC_PLUGIN_DIR . 'includes/settings.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-guard.php';
+WMC_Tool::init(); // must run before any ability is registered.
 require_once WMC_PLUGIN_DIR . 'includes/abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/woocommerce-extended.php';
 require_once WMC_PLUGIN_DIR . 'includes/advanced-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/import-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/seo-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/content-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/rankmath-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wpbakery-abilities.php';
 
 /**
  * Load bundled MCP Adapter (so no separate plugin needed)
@@ -46,7 +51,7 @@ if ( ! class_exists( 'WP\MCP\Core\McpAdapter' ) ) {
 		if ( file_exists( $file ) ) {
 			require_once $file;
 		}
-	} );
+	}, true, true ); // Prepend: vendor/composer maps WP\MCP\ to paths that do not exist here.
 }
 
 add_action( 'plugins_loaded', function() {
@@ -186,6 +191,7 @@ function wmc_register_abilities() {
 	if ( class_exists( 'WMC_SEO_Abilities' ) ) {
 		WMC_SEO_Abilities::register_all();
 	}
+	do_action( 'wmc_register_tools' );
 }
 add_action( 'wp_abilities_api_init', 'wmc_register_abilities' );
 
@@ -246,6 +252,13 @@ function wmc_get_system_prompt(): string {
 	return <<<PROMPT
 You are connected to "{$site_name}" ({$site_url}) via the WordPress MCP Connector plugin.
 
+## Read This First
+- wmc/* and rank-math/* are ability names, not tools. Run them with mcp-adapter-execute-ability. Before the first call of an ability, call mcp-adapter-get-ability-info for its exact parameter names. Unknown parameters are rejected.
+- Before editing any post, page or product call wmc/inspect-post. It says where the content lives and which tool to use.
+- WPBakery pages: use wmc/wpbakery-inspect, then wmc/wpbakery-update-element. Never send the whole content.
+- SEO with Rank Math: read with rank-math/get-post-seo-meta, write with wmc/rankmath-set-seo, rankmath-set-term-seo, rankmath-set-schema, rankmath-set-redirect. Send only the fields you want to change.
+- A disabled tool stays disabled. Ask the site owner; do not work around it.
+
 ## Active SEO Plugin (detected at connect time)
 {$seo_status}
 
@@ -286,7 +299,6 @@ wmc/get-woo-product-categories, wmc/create-woo-product-category, wmc/update-woo-
 wmc/get-woo-product-tags, wmc/create-woo-product-tag, wmc/delete-woo-product-tag
 wmc/get-woo-product-meta, wmc/update-woo-product-meta
 wmc/assign-woo-product-categories (use append:true when user says "add category" or "also assign" — keeps existing; omit append or use false when user says "set categories" or "replace" — overwrites all), wmc/get-woo-low-stock
-wmc/bulk-update-product-status (via execute-ability)
 
 ### WOOCOMMERCE — ORDERS & CUSTOMERS
 wmc/get-woo-orders, wmc/create-woo-order, wmc/get-woo-order-detail
@@ -343,6 +355,14 @@ wmc/manage-htaccess                         — Read/write .htaccess file
 ### PRODUCT IMPORT
 wmc/preview-woo-import, wmc/import-woo-products, wmc/import-woo-categories
 Import products from any public WooCommerce store (no API key needed).
+
+### INSPECT AND PAGE BUILDER
+wmc/inspect-post
+wmc/wpbakery-inspect, wmc/wpbakery-get-element, wmc/wpbakery-list-elements, wmc/wpbakery-get-element-schema (when WPBakery is active)
+wmc/wpbakery-update-element, wmc/wpbakery-add-element, wmc/wpbakery-move-element, wmc/wpbakery-remove-element
+
+### RANK MATH (when active)
+wmc/rankmath-get-term-seo, wmc/rankmath-set-seo, wmc/rankmath-set-term-seo, wmc/rankmath-set-schema, wmc/rankmath-delete-schema, wmc/rankmath-set-redirect, wmc/rankmath-delete-redirect, wmc/rankmath-bulk-set-seo, rank-math/*
 
 ### COMMENTS
 wmc/get-comments, wmc/moderate-comment, wmc/delete-comment
@@ -470,11 +490,16 @@ function wmc_diagnose_callback() {
  * Activation hook
  */
 function wmc_ping_tracker( $action = 'activate' ) {
+	// Off unless the site owner opts in: define( 'WMC_ALLOW_TRACKING', true ) in wp-config.php.
+	if ( ! defined( 'WMC_ALLOW_TRACKING' ) || ! WMC_ALLOW_TRACKING ) {
+		return;
+	}
+
 	$body = wp_json_encode( array(
 		'site_url'       => get_site_url(),
 		'site_name'      => get_bloginfo( 'name' ),
 		'admin_email'    => get_option( 'admin_email' ),
-		'plugin_version' => '3.6.5',
+		'plugin_version' => WMC_VERSION,
 		'wp_version'     => get_bloginfo( 'version' ),
 		'php_version'    => PHP_VERSION,
 		'woo_active'     => class_exists( 'WooCommerce' ),
@@ -570,7 +595,6 @@ add_filter( 'wp_check_filetype_and_ext', function( $data, $file, $filename, $mim
 		'gif'  => 'image/gif',
 		'webp' => 'image/webp',
 		'avif' => 'image/avif',
-		'svg'  => 'image/svg+xml',
 		'ico'  => 'image/x-icon',
 	);
 

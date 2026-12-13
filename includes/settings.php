@@ -36,7 +36,64 @@ class WMC_Settings {
 	 * 'key' => [ resource, operation ] must match what is_enabled() checks in abilities.php.
 	 */
 	private static function get_sections() {
-		return array(
+		$sections = array(
+			array(
+				'id'        => 'dev',
+				'title'     => 'Developer (dangerous, off by default)',
+				'icon'      => '⚠️',
+				'abilities' => array(
+					array( 'label' => 'Execute PHP', 'slug' => 'wmc/execute-php', 'desc' => 'Run any PHP on the server. Full control of the site.', 'badge' => 'danger', 'key' => array( 'dev', 'execute_php' ), 'default' => 0 ),
+					array( 'label' => 'Write Files', 'slug' => 'wmc/write-file', 'desc' => 'Create or overwrite files inside the WordPress folder.', 'badge' => 'danger', 'key' => array( 'dev', 'write_file' ), 'default' => 0 ),
+					array( 'label' => 'Read / List Files', 'slug' => 'wmc/read-file · list-files', 'desc' => 'Read server files, including wp-config.php secrets.', 'badge' => 'danger', 'key' => array( 'dev', 'read_file' ), 'default' => 0 ),
+					array( 'label' => 'WP-CLI', 'slug' => 'wmc/run-wp-cli', 'desc' => 'Run WP-CLI commands.', 'badge' => 'danger', 'key' => array( 'dev', 'wp_cli' ), 'default' => 0 ),
+					array( 'label' => 'Database Search and Replace', 'slug' => 'wmc/search-replace-db', 'desc' => 'Replace text across database tables.', 'badge' => 'danger', 'key' => array( 'dev', 'search_replace' ), 'default' => 0 ),
+					array( 'label' => 'Install / Delete Plugins and Themes', 'slug' => 'wmc/install-plugin · install-theme · delete-plugin', 'desc' => 'Install from wordpress.org or a ZIP URL, or delete.', 'badge' => 'danger', 'key' => array( 'dev', 'install' ), 'default' => 0 ),
+				),
+			),
+			array(
+				'id'        => 'server',
+				'title'     => 'Server',
+				'icon'      => '🖥️',
+				'abilities' => array(
+					array( 'label' => 'Server Info and Error Logs', 'slug' => 'wmc/get-server-info · get-error-logs', 'desc' => 'Read server details and logs.', 'badge' => 'read', 'key' => array( 'server', 'read' ), 'default' => 1 ),
+					array( 'label' => 'robots.txt, .htaccess, Transients', 'slug' => 'wmc/manage-robots-txt · manage-htaccess · manage-transients', 'desc' => 'Read and change server level files and caches.', 'badge' => 'danger', 'key' => array( 'server', 'manage' ), 'default' => 1 ),
+				),
+			),
+			array(
+				'id'        => 'post_meta',
+				'title'     => 'Custom Fields (Post Meta)',
+				'icon'      => '🧩',
+				'abilities' => array(
+					array( 'label' => 'Read Post Meta', 'slug' => 'wmc/get-post-meta', 'desc' => 'Read custom fields of a post.', 'badge' => 'read', 'key' => array( 'post_meta', 'read' ), 'default' => 1 ),
+					array( 'label' => 'Write Post Meta', 'slug' => 'wmc/update-post-meta', 'desc' => 'Change or delete custom fields of a post.', 'badge' => 'write', 'key' => array( 'post_meta', 'write' ), 'default' => 1 ),
+				),
+			),
+			array(
+				'id'        => 'security',
+				'title'     => 'Security and Backups',
+				'icon'      => '🛡️',
+				'abilities' => array(
+					array( 'label' => 'Backups, IP Blocking, Sessions, Password Reset', 'slug' => 'wmc/create-backup · block-ip · reset-user-password', 'desc' => 'Security and backup tools.', 'badge' => 'danger', 'key' => array( 'security', 'manage' ), 'default' => 1 ),
+				),
+			),
+			array(
+				'id'        => 'woo_manage',
+				'title'     => 'WooCommerce Store Management',
+				'icon'      => '🏬',
+				'abilities' => array(
+					array( 'label' => 'Read Store Data', 'slug' => 'wmc/get-woo-*', 'desc' => 'Products, variations, orders, coupons, reviews, shipping, tax, reports.', 'badge' => 'read', 'key' => array( 'woo_manage', 'read' ), 'default' => 1 ),
+					array( 'label' => 'Change Store Data', 'slug' => 'wmc/create-woo-* · update-woo-*', 'desc' => 'Create and update store data.', 'badge' => 'write', 'key' => array( 'woo_manage', 'write' ), 'default' => 1 ),
+					array( 'label' => 'Delete and Refund', 'slug' => 'wmc/delete-woo-* · create-woo-refund', 'desc' => 'Delete store data and create refunds.', 'badge' => 'danger', 'key' => array( 'woo_manage', 'delete' ), 'default' => 1 ),
+				),
+			),
+			array(
+				'id'        => 'import',
+				'title'     => 'Product Import',
+				'icon'      => '📥',
+				'abilities' => array(
+					array( 'label' => 'Import From Another Store', 'slug' => 'wmc/preview-woo-import · import-woo-*', 'desc' => 'Import products and categories from a public WooCommerce store.', 'badge' => 'write', 'key' => array( 'import', 'run' ), 'default' => 1 ),
+				),
+			),
 			array(
 				'id'    => 'posts',
 				'title' => 'Posts',
@@ -184,8 +241,7 @@ class WMC_Settings {
 				'title' => 'SEO Advanced',
 				'icon'  => '🚀',
 				'abilities' => array(
-					array( 'label' => 'Detect SEO Setup',                 'slug' => 'wmc/detect-seo-setup',                                          'desc' => 'Call this first before any SEO operation. Returns active SEO plugin, version, correct meta keys for posts/pages/products/terms, and which ability to use for each content type.',                                            'badge' => 'read',  'key' => array( 'seo_adv', 'meta' ) ),
-					array( 'label' => 'Get / Set / Audit Post SEO',      'slug' => 'wmc/get-post-seo · set-post-seo · get-seo-audit',              'desc' => 'Read full SEO data, update title/description/keyword/canonical/robots, and run SEO health audit with score for any post or page.',           'badge' => 'write', 'key' => array( 'seo_adv', 'meta' ) ),
+					array( 'label' => 'Get / Set / Audit Post SEO',      'slug' => 'wmc/detect-seo-setup · get-post-seo · set-post-seo · get-seo-audit',              'desc' => 'Read full SEO data, update title/description/keyword/canonical/robots, and run SEO health audit with score for any post or page.',           'badge' => 'write', 'key' => array( 'seo_adv', 'meta' ) ),
 					array( 'label' => 'Get / Set Term SEO',               'slug' => 'wmc/get-term-seo · set-term-seo',                              'desc' => 'Read and update SEO title, description, focus keyword for any category, tag, product category, or product tag.',                              'badge' => 'write', 'key' => array( 'seo_adv', 'term_meta' ) ),
 					array( 'label' => 'Open Graph & Twitter/X Card',     'slug' => 'wmc/set-open-graph · set-twitter-card',                        'desc' => 'Set Facebook/WhatsApp Open Graph and Twitter/X Card title, description, and image for any post or page.',                                    'badge' => 'write', 'key' => array( 'seo_adv', 'social' ) ),
 					array( 'label' => 'Schema Markup (JSON-LD)',          'slug' => 'wmc/add-schema-markup · get-schema-markup',                    'desc' => 'Add and read JSON-LD schema markup (Article, FAQ, HowTo, Product, LocalBusiness, BreadcrumbList, custom) output in <head>.',               'badge' => 'write', 'key' => array( 'seo_adv', 'schema' ) ),
@@ -206,6 +262,9 @@ class WMC_Settings {
 				),
 			),
 		);
+
+		// Modules such as Rank Math and WPBakery add their own groups here.
+		return apply_filters( 'wmc_settings_sections', $sections );
 	}
 
 	public static function render_settings_page() {
@@ -361,7 +420,7 @@ class WMC_Settings {
 				<div class="wmc-stat">
 					<span class="wmc-stat-icon" style="background:#6366f1">⚡</span>
 					<div>
-						<div class="wmc-stat-num">171</div>
+						<div class="wmc-stat-num"><?php echo (int) ( function_exists( 'wp_get_abilities' ) ? count( array_filter( array_keys( wp_get_abilities() ), fn( $n ) => 0 === strpos( (string) $n, 'wmc/' ) ) ) : 0 ); ?></div>
 						<div class="wmc-stat-label">Total Abilities</div>
 					</div>
 				</div>
@@ -391,6 +450,7 @@ class WMC_Settings {
 			<!-- FORM -->
 			<form method="post" action="options.php" id="wmc-form">
 				<?php settings_fields( 'wmc_settings' ); ?>
+				<input type="hidden" name="wmc_abilities_config[_schema]" value="2">
 
 				<!-- TOOLBAR -->
 				<div class="wmc-toolbar">
@@ -445,6 +505,7 @@ class WMC_Settings {
 								     data-section="<?php echo $sec_id; ?>">
 									<div class="wmc-card-top">
 										<label class="wmc-toggle" for="<?php echo esc_attr( $fid ); ?>" title="<?php echo $is_on ? 'Click to disable' : 'Click to enable'; ?>">
+											<input type="hidden" name="<?php echo esc_attr( $fname ); ?>" value="0">
 											<input type="checkbox"
 											       id="<?php echo esc_attr( $fid ); ?>"
 											       name="<?php echo esc_attr( $fname ); ?>"
@@ -913,12 +974,33 @@ class WMC_Settings {
 		<?php
 	}
 
+	/**
+	 * A saved value wins. Toggles added after the last save use their own default,
+	 * so dangerous tools stay off on upgrade.
+	 */
 	public static function is_ability_enabled( $resource, $operation ) {
 		$config = get_option( 'wmc_abilities_config', array() );
-		if ( empty( $config ) ) {
-			return true;
+		if ( ! is_array( $config ) ) {
+			$config = array();
 		}
-		return isset( $config[ $resource ][ $operation ] ) && $config[ $resource ][ $operation ];
+		if ( isset( $config[ $resource ][ $operation ] ) ) {
+			return (bool) $config[ $resource ][ $operation ];
+		}
+
+		$default = null;
+		foreach ( self::get_sections() as $section ) {
+			foreach ( $section['abilities'] as $ab ) {
+				if ( $ab['key'][0] === $resource && $ab['key'][1] === $operation && isset( $ab['default'] ) ) {
+					$default = (bool) $ab['default'];
+				}
+			}
+		}
+		if ( null !== $default ) {
+			return $default;
+		}
+
+		// Older saves only stored ticked boxes, so a missing key there means "off".
+		return empty( $config ) || isset( $config['_schema'] );
 	}
 
 	public static function get_default_config() {

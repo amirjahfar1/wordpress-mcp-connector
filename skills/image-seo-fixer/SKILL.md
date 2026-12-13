@@ -16,7 +16,7 @@ Alt text has to come from real context (filename, caption, the post it's attache
 3. Draft alt text per image from the filename + surrounding post title/content: descriptive, under 125 characters, no "image of" / "picture of" filler, include the page's focus keyword only where it reads naturally.
 4. Show the full draft list (image, current alt, proposed alt, attached post) to the user and get confirmation — this is a bulk content change.
 5. `wmc/bulk-update-media` (or `wmc/update-media` per item) to apply.
-6. `wmc/compress-images` — scan for oversized images (large file size or dimensions bigger than their display size) and compress/regenerate.
+6. `wmc/compress-images` — regenerate thumbnail sizes. It does not reduce the original file size, so do not report size savings.
 
 ## Output format
 

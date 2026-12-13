@@ -13,7 +13,7 @@ Every draft must be generated from the item's real title/content — this is a b
 ## Steps
 
 1. `wmc/detect-seo-setup`
-2. `wmc/posts-missing-seo` (fields=all, looped per relevant post type) — the worklist.
+2. `wmc/posts-missing-seo` (leave `missing` out to check title, description and keyword; loop per relevant post type) — the worklist.
 3. `wmc/get-posts` (or `wmc/get-woo-products` for products) for each ID — pull title, excerpt/content, and category to draft meta from.
 4. Draft per item:
    - SEO title: ≤60 characters, primary keyword near the front, brand suffix only if the site already uses one consistently.

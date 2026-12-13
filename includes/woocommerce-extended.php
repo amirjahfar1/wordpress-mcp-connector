@@ -241,7 +241,7 @@ class WMC_WooCommerce_Extended {
 				'properties' => array(
 					'id'         => array( 'type' => 'integer', 'description' => 'Product ID' ),
 					'meta_key'   => array( 'type' => 'string', 'description' => 'Meta key' ),
-					'meta_value' => array( 'description' => 'Meta value (string, number, or object)' ),
+					'meta_value' => array( 'type' => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ), 'description' => 'Meta value (string, number, or object)' ),
 				),
 				'required' => array( 'id', 'meta_key', 'meta_value' ),
 			),
@@ -926,7 +926,7 @@ class WMC_WooCommerce_Extended {
 				'type' => 'object',
 				'properties' => array(
 					'option_name'  => array( 'type' => 'string', 'description' => 'WC option name e.g. woocommerce_currency, woocommerce_calc_taxes' ),
-					'option_value' => array( 'description' => 'New value' ),
+					'option_value' => array( 'type' => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ), 'description' => 'New value' ),
 				),
 				'required' => array( 'option_name', 'option_value' ),
 			),
@@ -1037,10 +1037,10 @@ class WMC_WooCommerce_Extended {
 	public static function create_product_category( $input ) {
 		if ( $err = self::woo_check() ) return $err;
 		$args = array(
-			'description' => sanitize_text_field( $input['description'] ?? '' ),
+			'description' => wp_slash( wp_kses_post( $input['description'] ?? '' ) ),
 			'parent'      => (int) ( $input['parent'] ?? 0 ),
 		);
-		$result = wp_insert_term( sanitize_text_field( $input['name'] ), 'product_cat', $args );
+		$result = self::keeping_term_html( fn() => wp_insert_term( wp_slash( sanitize_text_field( $input['name'] ) ), 'product_cat', $args ) );
 		if ( is_wp_error( $result ) ) return array( 'success' => false, 'message' => $result->get_error_message() );
 		if ( ! empty( $input['image_id'] ) ) {
 			update_term_meta( $result['term_id'], 'thumbnail_id', (int) $input['image_id'] );
@@ -1051,15 +1051,29 @@ class WMC_WooCommerce_Extended {
 	public static function update_product_category( $input ) {
 		if ( $err = self::woo_check() ) return $err;
 		$args = array();
-		if ( isset( $input['name'] ) )        $args['name']        = sanitize_text_field( $input['name'] );
-		if ( isset( $input['description'] ) ) $args['description'] = sanitize_text_field( $input['description'] );
+		if ( isset( $input['name'] ) )        $args['name']        = wp_slash( sanitize_text_field( $input['name'] ) );
+		if ( isset( $input['description'] ) ) $args['description'] = wp_slash( wp_kses_post( $input['description'] ) );
 		if ( isset( $input['parent'] ) )      $args['parent']      = (int) $input['parent'];
-		$result = wp_update_term( (int) $input['id'], 'product_cat', $args );
+		$result = self::keeping_term_html( fn() => wp_update_term( (int) $input['id'], 'product_cat', $args ) );
 		if ( is_wp_error( $result ) ) return array( 'success' => false, 'message' => $result->get_error_message() );
 		if ( isset( $input['image_id'] ) ) {
 			update_term_meta( (int) $input['id'], 'thumbnail_id', (int) $input['image_id'] );
 		}
-		return array( 'success' => true, 'message' => 'Category updated' );
+		$stored = get_term( (int) $input['id'], 'product_cat' );
+		return array( 'success' => true, 'message' => 'Category updated', 'name' => $stored->name, 'description' => $stored->description );
+	}
+
+	/** WordPress strips most HTML from term descriptions by default; keep safe post HTML. */
+	private static function keeping_term_html( callable $save ) {
+		$had = has_filter( 'pre_term_description', 'wp_filter_kses' );
+		if ( false !== $had ) {
+			remove_filter( 'pre_term_description', 'wp_filter_kses', $had );
+		}
+		$result = $save();
+		if ( false !== $had ) {
+			add_filter( 'pre_term_description', 'wp_filter_kses', $had );
+		}
+		return $result;
 	}
 
 	public static function delete_product_category( $input ) {
@@ -1210,8 +1224,8 @@ class WMC_WooCommerce_Extended {
 	}
 
 	public static function assign_product_categories( $input ) {
-		if ( ! self::is_enabled( 'woocommerce', 'write' ) ) {
-			return self::get_disabled_error( 'write' );
+		if ( ! WMC_Abilities::is_enabled( 'woocommerce', 'write' ) ) {
+			return WMC_Abilities::get_disabled_error( 'write' );
 		}
 		if ( $err = self::woo_check() ) return $err;
 		$product = wc_get_product( (int) $input['product_id'] );
@@ -1563,7 +1577,7 @@ class WMC_WooCommerce_Extended {
 			'comment_author'       => sanitize_text_field( $input['reviewer'] ),
 			'comment_author_email' => sanitize_email( $input['reviewer_email'] ),
 			'comment_content'      => wp_kses_post( $input['review'] ),
-			'comment_approved'     => $input['status'] ?? 'approve',
+			'comment_approved'     => in_array( $input['status'] ?? 'approve', array( 'approve', '1' ), true ) ? 1 : ( 'hold' === $input['status'] ? 0 : $input['status'] ),
 			'comment_type'         => 'review',
 		) );
 		if ( ! $comment_id ) return array( 'success' => false, 'message' => 'Failed to create review' );

@@ -135,7 +135,7 @@ class WMC_Advanced_Abilities {
 				'type' => 'object',
 				'properties' => array(
 					'option_name'  => array( 'type' => 'string', 'description' => 'Option name' ),
-					'option_value' => array( 'description' => 'New value (string, number, array, or object)' ),
+					'option_value' => array( 'type' => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ), 'description' => 'New value (string, number, array, or object)' ),
 					'autoload'     => array( 'type' => 'string', 'enum' => array( 'yes', 'no' ), 'default' => 'yes' ),
 				),
 				'required' => array( 'option_name', 'option_value' ),
@@ -283,7 +283,7 @@ class WMC_Advanced_Abilities {
 				'properties' => array(
 					'action'     => array( 'type' => 'string', 'enum' => array( 'get', 'set', 'delete', 'delete_all' ), 'description' => 'Action to perform' ),
 					'key'        => array( 'type' => 'string', 'description' => 'Transient key (not needed for delete_all)' ),
-					'value'      => array( 'description' => 'Value (for set action only)' ),
+					'value'      => array( 'type' => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ), 'description' => 'Value (for set action only)' ),
 					'expiration' => array( 'type' => 'integer', 'description' => 'Expiry in seconds (for set action, 0 = no expiry)' ),
 				),
 				'required' => array( 'action' ),
@@ -341,7 +341,7 @@ class WMC_Advanced_Abilities {
 				'properties' => array(
 					'post_id'    => array( 'type' => 'integer' ),
 					'meta_key'   => array( 'type' => 'string' ),
-					'meta_value' => array( 'description' => 'Value to set' ),
+					'meta_value' => array( 'type' => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ), 'description' => 'Value to set' ),
 					'delete'     => array( 'type' => 'boolean', 'default' => false, 'description' => 'Delete this meta key instead of updating' ),
 				),
 				'required' => array( 'post_id', 'meta_key' ),
@@ -856,7 +856,7 @@ class WMC_Advanced_Abilities {
 
 	public static function read_file( $input ) {
 		$path = realpath( ABSPATH . sanitize_text_field( $input['path'] ) );
-		if ( ! $path || strpos( $path, realpath( ABSPATH ) ) !== 0 ) {
+		if ( ! $path || strpos( trailingslashit( $path ), trailingslashit( realpath( ABSPATH ) ) ) !== 0 ) {
 			return array( 'success' => false, 'message' => 'Invalid or disallowed path' );
 		}
 		if ( ! file_exists( $path ) ) return array( 'success' => false, 'message' => 'File not found' );
@@ -871,7 +871,7 @@ class WMC_Advanced_Abilities {
 	public static function write_file( $input ) {
 		$path = ABSPATH . sanitize_text_field( $input['path'] );
 		$real = realpath( dirname( $path ) );
-		if ( ! $real || strpos( $real, realpath( ABSPATH ) ) !== 0 ) {
+		if ( ! $real || strpos( trailingslashit( $real ), trailingslashit( realpath( ABSPATH ) ) ) !== 0 ) {
 			return array( 'success' => false, 'message' => 'Invalid or disallowed path' );
 		}
 		$flag   = ! empty( $input['append'] ) ? FILE_APPEND : 0;
@@ -882,7 +882,7 @@ class WMC_Advanced_Abilities {
 
 	public static function list_files( $input ) {
 		$base = realpath( ABSPATH . sanitize_text_field( $input['path'] ) );
-		if ( ! $base || strpos( $base, realpath( ABSPATH ) ) !== 0 ) {
+		if ( ! $base || strpos( trailingslashit( $base ), trailingslashit( realpath( ABSPATH ) ) ) !== 0 ) {
 			return array( 'success' => false, 'message' => 'Invalid or disallowed path' );
 		}
 		if ( ! is_dir( $base ) ) return array( 'success' => false, 'message' => 'Not a directory' );
@@ -948,6 +948,9 @@ class WMC_Advanced_Abilities {
 			case 'list':
 				return array( 'success' => true, 'count' => count( $redirects ), 'redirects' => $redirects );
 			case 'add':
+				if ( empty( $input['from'] ) || empty( $input['to'] ) ) {
+					return array( 'success' => false, 'message' => 'Both from and to are required.' );
+				}
 				$from = '/' . ltrim( sanitize_text_field( $input['from'] ), '/' );
 				$redirects[ $from ] = array(
 					'to'   => esc_url_raw( $input['to'] ),
@@ -983,13 +986,19 @@ class WMC_Advanced_Abilities {
 
 	public static function update_post_meta_val( $input ) {
 		$id  = (int) $input['post_id'];
-		$key = sanitize_key( $input['meta_key'] );
+		$key = trim( (string) $input['meta_key'] );
+		if ( '' === $key || ! get_post( $id ) ) {
+			return array( 'success' => false, 'message' => 'A valid post_id and meta_key are required.' );
+		}
+		if ( empty( $input['delete'] ) && ! isset( $input['meta_value'] ) ) {
+			return array( 'success' => false, 'message' => 'meta_value is required; nothing was changed.' );
+		}
 		if ( ! empty( $input['delete'] ) ) {
-			delete_post_meta( $id, $key );
+			delete_post_meta( $id, wp_slash( $key ) );
 			return array( 'success' => true, 'message' => "Meta '{$key}' deleted from post {$id}" );
 		}
-		update_post_meta( $id, $key, $input['meta_value'] );
-		return array( 'success' => true, 'post_id' => $id, 'meta_key' => $key, 'message' => 'Meta updated' );
+		update_post_meta( $id, wp_slash( $key ), $input['meta_value'] );
+		return array( 'success' => true, 'post_id' => $id, 'meta_key' => $key, 'stored_value' => get_post_meta( $id, $key, true ), 'message' => 'Meta updated' );
 	}
 
 	// ================================================================
@@ -1060,7 +1069,8 @@ class WMC_Advanced_Abilities {
 			return array( 'success' => true, 'exists' => true, 'content' => file_get_contents( $path ) );
 		}
 		if ( $input['action'] === 'write' ) {
-			$result = file_put_contents( $path, $input['content'] ?? '' );
+			if ( ! isset( $input['content'] ) ) return array( 'success' => false, 'message' => 'content is required; nothing was changed.' );
+			$result = file_put_contents( $path, $input['content'] );
 			if ( $result === false ) return array( 'success' => false, 'message' => 'Could not write robots.txt — check permissions' );
 			return array( 'success' => true, 'bytes_written' => $result, 'message' => 'robots.txt updated' );
 		}
@@ -1073,7 +1083,10 @@ class WMC_Advanced_Abilities {
 			if ( ! file_exists( $path ) ) return array( 'success' => false, 'message' => '.htaccess not found' );
 			return array( 'success' => true, 'content' => file_get_contents( $path ) );
 		}
-		$content = $input['content'] ?? '';
+		if ( ! in_array( $input['action'], array( 'write', 'append' ), true ) || ! isset( $input['content'] ) ) {
+			return array( 'success' => false, 'message' => 'Use action read, write or append; write and append need content. Nothing was changed.' );
+		}
+		$content = $input['content'];
 		$flag    = $input['action'] === 'append' ? FILE_APPEND : 0;
 		$result  = file_put_contents( $path, $content, $flag );
 		if ( $result === false ) return array( 'success' => false, 'message' => 'Could not write .htaccess' );
@@ -1138,9 +1151,16 @@ class WMC_Advanced_Abilities {
 		global $wpdb;
 		$backup_dir = WP_CONTENT_DIR . '/uploads/wmc-backups/';
 		wp_mkdir_p( $backup_dir );
+		// Backups hold password hashes: block web access and use an unguessable name.
+		if ( ! file_exists( $backup_dir . '.htaccess' ) ) {
+			file_put_contents( $backup_dir . '.htaccess', "Require all denied\nDeny from all\n" );
+		}
+		if ( ! file_exists( $backup_dir . 'index.php' ) ) {
+			file_put_contents( $backup_dir . 'index.php', "<?php\n// Silence is golden.\n" );
+		}
 
 		$type     = $input['type'] ?? 'database';
-		$filename = sanitize_file_name( $input['filename'] ?? ( 'backup-' . current_time( 'Y-m-d-His' ) ) );
+		$filename = sanitize_file_name( $input['filename'] ?? ( 'backup-' . current_time( 'Y-m-d-His' ) ) ) . '-' . strtolower( wp_generate_password( 16, false ) );
 
 		if ( $type === 'database' ) {
 			$file = $backup_dir . $filename . '.sql';

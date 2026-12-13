@@ -13,7 +13,7 @@ There are three independent ways a page can be hidden from search engines — me
 
 1. `wmc/detect-seo-setup`
 2. `wmc/get-post-seo` per important page (or loop `wmc/get-posts` across the whole post type) — read the `robots` field for unintended noindex/nofollow.
-3. `wmc/manage-robots-txt` (action=get) — parse `Disallow` rules; confirm none of them block content paths like `/blog/` or `/product/` (blocking `/wp-content/uploads` styling assets is normal, blocking a whole content section is not).
+3. `wmc/manage-robots-txt` (action=read) — parse `Disallow` rules; confirm none of them block content paths like `/blog/` or `/product/` (blocking `/wp-content/uploads` styling assets is normal, blocking a whole content section is not).
 4. Compare `wmc/get-sitemap-urls` against the post count from `wmc/get-posts` — pages missing from the sitemap are candidates for accidental `wmc/exclude-from-sitemap` or the SEO plugin's own noindex setting.
 5. For each confirmed accidental block:
    - `wmc/set-post-robots` (or `wmc/bulk-set-robots` for many) to clear noindex/nofollow.

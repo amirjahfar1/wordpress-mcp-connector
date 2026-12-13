@@ -18,8 +18,8 @@ Surveys the whole site rather than one page — the value is catching issues tha
 4. `wmc/get-broken-links` — internal/external broken links found in content.
 5. `wmc/get-404-logs` — actual visitor-hit 404s. Weight these higher than crawler-only broken links since they represent real lost traffic.
 6. `wmc/get-sitemap-urls` compared against the post/page count from `wmc/get-posts` — a gap suggests accidental sitemap exclusion.
-7. `wmc/manage-robots-txt` (action=get) — confirm nothing important is disallowed (never `Disallow: /`, and never block `/blog/`, `/product/`, or similar content paths).
-8. `wmc/manage-htaccess` (action=get) — check for broken or conflicting redirect rules.
+7. `wmc/manage-robots-txt` (action=read) — confirm nothing important is disallowed (never `Disallow: /`, and never block `/blog/`, `/product/`, or similar content paths).
+8. `wmc/manage-htaccess` (action=read) — check for broken or conflicting redirect rules.
 9. `wmc/get-site-health` — WordPress's own health check (PHP version, HTTPS, REST API reachability) since these affect crawlability too.
 
 ## Output format
