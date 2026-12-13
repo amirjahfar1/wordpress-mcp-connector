@@ -94,7 +94,7 @@ class WMC_Content {
 		if ( defined( 'RANK_MATH_VERSION' ) ) {
 			$seo = array( 'plugin' => 'rankmath', 'read' => 'rank-math/get-post-seo-meta', 'write' => 'wmc/rankmath-set-seo' );
 		} elseif ( defined( 'WPSEO_VERSION' ) ) {
-			$seo = array( 'plugin' => 'yoast', 'read' => 'wmc/get-post-seo', 'write' => 'wmc/set-post-seo' );
+			$seo = array( 'plugin' => 'yoast', 'read' => 'wmc/yoast-get-post-seo', 'write' => 'wmc/yoast-set-post-seo' );
 		} else {
 			$seo = array( 'plugin' => 'other or none', 'read' => 'wmc/get-post-seo', 'write' => 'wmc/set-post-seo' );
 		}
@@ -113,7 +113,7 @@ class WMC_Content {
 			'content_stored_in' => $where,
 			'edit_with'         => $tool,
 			'content'           => $content,
-			'seo'               => $seo,
+			'seo'               => $seo + array( 'site_settings' => 'wmc/seo-get-settings, wmc/seo-update-settings, wmc/seo-set-verification-code' ),
 			'meta_keys'         => $meta_keys,
 		);
 	}

@@ -1648,8 +1648,15 @@ add_action( 'template_redirect', function() {
 	if ( empty( $redirects ) ) return;
 	$current = '/' . ltrim( $_SERVER['REQUEST_URI'] ?? '', '/' );
 	$path    = strtok( $current, '?' );
-	if ( isset( $redirects[ $path ] ) ) {
-		$r = $redirects[ $path ];
+	// "/old-page" and "/old-page/" are the same page.
+	foreach ( array( $path, untrailingslashit( $path ), trailingslashit( $path ) ) as $candidate ) {
+		if ( isset( $redirects[ $candidate ] ) ) {
+			$found = $redirects[ $candidate ];
+			break;
+		}
+	}
+	if ( isset( $found ) ) {
+		$r = $found;
 		wp_redirect( $r['to'], $r['type'] ?? 301 );
 		exit;
 	}

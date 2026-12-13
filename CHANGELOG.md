@@ -2,6 +2,26 @@
 
 ---
 
+## [3.9.0] - Unreleased (tested on a local WordPress 7.2 with WooCommerce 11.4 beta and either Yoast SEO 29.0 or Rank Math 1.0.284; not tested on a live site)
+
+### Behaviour changes to check before updating a site
+- On Yoast sites the older SEO writers (`wmc/set-post-seo`, `set-term-seo`, `update-post-seo-meta`, `set-canonical-url`, `set-post-robots`, `set-open-graph` and similar) now use the Yoast tools and their settings toggles.
+- On Yoast sites the bulk writers (`bulk-update-seo`, `bulk-set-robots`, `bulk-set-focus-keywords`) are **off** until "Yoast SEO > Bulk SEO" is enabled.
+- On Yoast sites `yoast-seo/*` abilities that change site-wide settings are **off** until enabled.
+- On Yoast sites `wmc/exclude-from-sitemap` returns an error: Yoast never read the value it stored.
+
+### Added
+- `wmc/seo-get-settings`, `wmc/seo-update-settings`, `wmc/seo-set-verification-code` (Rank Math or Yoast, plus WooCommerce permalink bases). URL changes need `confirm_url_change`.
+- `wmc/yoast-get-post-seo`, `yoast-set-post-seo`, `yoast-get-term-seo`, `yoast-set-term-seo`.
+- Settings groups "Yoast SEO" and "SEO Settings"; skills `yoast-seo` and `seo-settings`.
+
+### Fixed
+- Yoast term SEO written by the old tool did not change the page.
+- `wmc/manage-redirects` did not match a URL that differed only by a trailing slash.
+- PHP deprecation notice from the Rank Math tools.
+
+---
+
 ## [3.8.0] - Unreleased (tested on a local WordPress 7.2 + Rank Math 1.0.284; not tested with WooCommerce, real WPBakery or a live site)
 
 ### Behaviour changes to check before updating a site

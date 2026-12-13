@@ -3,7 +3,7 @@
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
  * Description: Exposes WordPress, WooCommerce, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.8.0
+ * Version: 3.9.0
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
  * License: GPL-2.0-or-later
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.8.0' );
+define( 'WMC_VERSION', '3.9.0' );
 
 /**
  * Load the abilities and settings files
@@ -33,6 +33,8 @@ require_once WMC_PLUGIN_DIR . 'includes/import-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/seo-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/content-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/rankmath-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/yoast-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/seo-settings-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wpbakery-abilities.php';
 
 /**
@@ -229,11 +231,11 @@ add_filter( 'mcp_adapter_default_server_config', function( $config ) {
  * Runs at request time so it always reflects the current plugin state.
  */
 function wmc_detect_active_seo_plugin(): string {
-	if ( defined( 'WPSEO_VERSION' ) ) {
-		return 'Yoast SEO (v' . WPSEO_VERSION . ') — post/page/product meta: use _yoast_wpseo_title / _yoast_wpseo_metadesc via wmc/set-post-seo; term/category meta: stored in wp_options wpseo_taxonomy_meta via wmc/set-term-seo.';
+	if ( defined( 'WPSEO_VERSION' ) && ! defined( 'RANK_MATH_VERSION' ) ) {
+		return 'Yoast SEO (v' . WPSEO_VERSION . '). Posts, pages, products: wmc/yoast-set-post-seo. Categories and tags: wmc/yoast-set-term-seo. Site settings and verification codes: wmc/seo-*. Do not write _yoast_wpseo_* meta or wpseo options directly.';
 	}
 	if ( defined( 'RANK_MATH_VERSION' ) ) {
-		return 'Rank Math (v' . RANK_MATH_VERSION . ') — post/page/product meta: use rank_math_title / rank_math_description via wmc/set-post-seo; term/category meta: same keys via wmc/set-term-seo (stored in wp_termmeta).';
+		return 'Rank Math (v' . RANK_MATH_VERSION . '). Posts, pages, products: wmc/rankmath-set-seo. Categories and tags: wmc/rankmath-set-term-seo. Site settings and verification codes: wmc/seo-*.';
 	}
 	if ( defined( 'AIOSEO_VERSION' ) ) {
 		return 'All in One SEO (v' . AIOSEO_VERSION . ') — post/page/product meta: use _aioseo_title / _aioseo_description via wmc/set-post-seo; term/category meta: same keys via wmc/set-term-seo.';
@@ -257,6 +259,10 @@ You are connected to "{$site_name}" ({$site_url}) via the WordPress MCP Connecto
 - Before editing any post, page or product call wmc/inspect-post. It says where the content lives and which tool to use.
 - WPBakery pages: use wmc/wpbakery-inspect, then wmc/wpbakery-update-element. Never send the whole content.
 - SEO with Rank Math: read with rank-math/get-post-seo-meta, write with wmc/rankmath-set-seo, rankmath-set-term-seo, rankmath-set-schema, rankmath-set-redirect. Send only the fields you want to change.
+- SEO with Yoast: read with wmc/yoast-get-post-seo / yoast-get-term-seo, write with wmc/yoast-set-post-seo / yoast-set-term-seo.
+- "Save this Search Console / Bing / Pinterest code": wmc/seo-set-verification-code (works with Yoast and Rank Math).
+- Site-wide SEO settings (breadcrumbs, category/product URL bases, link rules, attachments): wmc/seo-get-settings, then wmc/seo-update-settings with dry_run. If URLs would change, show the user the before/after URLs, and only after a clear yes send confirm_url_change=true. Never add it on your own.
+- Report "unsupported" keys to the user with their reason; do not work around them with wmc/update-option.
 - A disabled tool stays disabled. Ask the site owner; do not work around it.
 
 ## Active SEO Plugin (detected at connect time)
@@ -364,13 +370,20 @@ wmc/wpbakery-update-element, wmc/wpbakery-add-element, wmc/wpbakery-move-element
 ### RANK MATH (when active)
 wmc/rankmath-get-term-seo, wmc/rankmath-set-seo, wmc/rankmath-set-term-seo, wmc/rankmath-set-schema, wmc/rankmath-delete-schema, wmc/rankmath-set-redirect, wmc/rankmath-delete-redirect, wmc/rankmath-bulk-set-seo, rank-math/*
 
+### YOAST SEO (when active)
+wmc/yoast-get-post-seo, wmc/yoast-set-post-seo, wmc/yoast-get-term-seo, wmc/yoast-set-term-seo, yoast-seo/*
+Redirects: Yoast free has no redirect manager. Use redirect_url on wmc/yoast-set-post-seo (one existing post) or wmc/manage-redirects (any path).
+
+### SEO SETTINGS (Yoast or Rank Math)
+wmc/seo-get-settings, wmc/seo-update-settings, wmc/seo-set-verification-code
+
 ### COMMENTS
 wmc/get-comments, wmc/moderate-comment, wmc/delete-comment
 
 ## Key Rules
 0. ALWAYS call wmc/detect-seo-setup first before any SEO read/write — it tells you the active plugin, correct meta keys, and which ability to use. Never assume.
-1. For posts/pages/products SEO → use wmc/get-post-seo and wmc/set-post-seo (post_id is the WooCommerce product ID too)
-2. For category/tag SEO → use wmc/get-term-seo and wmc/set-term-seo (specify taxonomy: category, post_tag, product_cat, product_tag)
+1. Post/page/product SEO → the tools for the active SEO plugin (see Read This First); post_id is the WooCommerce product ID too. wmc/get-post-seo and wmc/set-post-seo are for sites with neither Rank Math nor Yoast.
+2. Category/tag SEO → the active plugin's term tool; wmc/get-term-seo and wmc/set-term-seo only when neither is active.
 3. WooCommerce reviews require comment_approved = '1' (integer string), not 'approve'
 4. To discover all available abilities call mcp-adapter/discover-abilities first if unsure which tool to use
 5. All abilities check if they are enabled in the plugin settings — if disabled, the response will tell you how to enable them

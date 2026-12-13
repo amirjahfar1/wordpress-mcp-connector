@@ -719,7 +719,7 @@ class WMC_RankMath {
 
 	/** Call a Rank Math REST handler internally. */
 	private static function rest( $route, array $params ) {
-		if ( ! \RankMath\Helpers\Conditional::is_plugin_ready() ) {
+		if ( ! \RankMath\Helper::is_plugin_ready() ) {
 			return WMC_Tool::error( 'wmc_rankmath_not_set_up', 'Rank Math is installed but its setup is not finished, so it saves nothing.', 'ask the site owner to complete (or skip) the Rank Math setup wizard in WordPress admin.' );
 		}
 
