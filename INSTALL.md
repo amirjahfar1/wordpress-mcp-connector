@@ -108,7 +108,7 @@ wp plugin list
 
 ## Updating the Plugin
 
-The plugin does not update itself. Follow [Updating in the README](README.md#updating).
+From 3.10.0 on, new releases appear on the **Plugins** screen as **Update now**. To move from an older version, follow [Updating in the README](README.md#updating).
 
 ## Uninstallation
 

@@ -4,11 +4,15 @@ A WordPress plugin that gives Claude **190 tools** to fully control your WordPre
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
-**Version:** 3.9.0 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
+**Version:** 3.10.0 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
 
 ---
 
 New here? The full non-technical walkthrough — including installing Node.js and troubleshooting — is in **[SETUP.md](SETUP.md)**. The steps below are the short version.
+
+## What's new in 3.10.0
+
+- **Updates from the Plugins screen:** new releases show as **Update now**, and you can turn on auto-updates. See [Updating](#updating).
 
 ## What's new in 3.9.0
 
@@ -25,7 +29,7 @@ Updating from 3.7.0 or older? Read [Updating](#updating) first.
 
 ### Step 1 — Install the Plugin
 
-1. Go to [Releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) → **Download ZIP**
+1. Go to [Releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) → download **wordpress-mcp-connector.zip** from the latest release (not "Source code")
 2. **WordPress Admin → Plugins → Add New → Upload Plugin**
 3. Upload the ZIP → **Activate**
 4. The plugin opens the **Settings page automatically**
@@ -425,6 +429,10 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 **Off until you enable them:** execute PHP, read and write files, WP-CLI, database search-replace, install or delete plugins and themes, WPBakery remove element, Rank Math and Yoast bulk editing and their plugin-wide abilities, Rank Math auto-fix and AI visibility.
 
 ## Updating
+
+From 3.10.0 on, a new GitHub release appears on the **Plugins** screen as **Update now**. To install releases automatically, click **Enable auto-updates** next to the plugin. WordPress checks about twice a day; **Check for updates** under the plugin checks at once.
+
+To move from 3.9.0 or older, install the zip by hand once:
 
 1. Back up the site.
 2. Download `wordpress-mcp-connector.zip` from the [latest release](https://github.com/amirjahfar1/wordpress-mcp-connector/releases/latest).

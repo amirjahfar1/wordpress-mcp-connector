@@ -2,6 +2,16 @@
 
 ---
 
+## [3.10.0] - 2026-12-14
+
+### Added
+- Updates from GitHub releases: the Plugins screen shows "Update now" when a newer release is published, and "Enable auto-updates" works.
+- Bundled [Plugin Update Checker](https://github.com/YahnisElsts/plugin-update-checker) 6.0 (MIT).
+
+Install this version by uploading the zip once; later versions update from the Plugins screen.
+
+---
+
 ## [3.9.0] - 2026-12-14
 
 Tested on a local WordPress 7.2 with WooCommerce 11.4 beta and either Yoast SEO 29.0 or Rank Math 1.0.284; not tested on a live site. WPBakery tools were not tested with the real WPBakery plugin.

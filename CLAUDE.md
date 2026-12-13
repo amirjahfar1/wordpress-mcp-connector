@@ -107,6 +107,23 @@ Settings URL: https://site.com/wp-admin/admin.php?page=wmc-settings
 - [ ] Update the plugin version (patch bump: 3.5.0 → 3.5.1, or minor: 3.5.0 → 3.6.0)
 - [ ] Update the `Description:` in the plugin header with new count
 - [ ] Commit and push to GitHub
+- [ ] Release it (see "Releasing")
+
+## Releasing
+
+Sites update themselves from the latest GitHub release, so a release reaches live sites.
+
+1. Bump `Version:` and `WMC_VERSION` in `wordpress-mcp-connector.php` and add a `## [x.y.z]` section to `CHANGELOG.md`.
+2. Commit and merge to `main`.
+3. Tag `vx.y.z` and push `main` and the tag.
+4. Build the zip and publish the release. The zip must be attached and named exactly `wordpress-mcp-connector.zip`, or sites will not see the update.
+
+```bash
+git archive --format=zip --prefix=wordpress-mcp-connector/ -o wordpress-mcp-connector.zip vx.y.z wordpress-mcp-connector.php includes mcp-adapter-lib plugin-update-checker vendor skills composer.json LICENSE README.md CHANGELOG.md SETUP.md INSTALL.md wmc_connect.py wmc_callback_server.py
+gh release create vx.y.z wordpress-mcp-connector.zip --title vx.y.z --notes "..." --latest
+```
+
+A new top-level folder the plugin loads must be added to the `git archive` list above, or updates will install without it.
 
 ---
 

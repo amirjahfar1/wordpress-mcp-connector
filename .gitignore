@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 vendor/
+!plugin-update-checker/vendor/
 
 # IDE
 .vscode/

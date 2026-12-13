@@ -3,7 +3,8 @@
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
  * Description: Exposes WordPress, WooCommerce, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.9.0
+ * Version: 3.10.0
+ * Requires PHP: 7.4
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
  * License: GPL-2.0-or-later
@@ -18,11 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.9.0' );
+define( 'WMC_VERSION', '3.10.0' );
 
 /**
  * Load the abilities and settings files
  */
+require_once WMC_PLUGIN_DIR . 'includes/updater.php';
 require_once WMC_PLUGIN_DIR . 'includes/settings.php';
 require_once WMC_PLUGIN_DIR . 'includes/class-wmc-guard.php';
 WMC_Tool::init(); // must run before any ability is registered.
