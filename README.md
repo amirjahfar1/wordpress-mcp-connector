@@ -4,7 +4,7 @@ A WordPress plugin that gives Claude **190 tools** to fully control your WordPre
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
-**Version:** 3.10.2 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
+**Version:** 3.11.0 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
 
 ---
 
@@ -430,7 +430,7 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 
 ## Updating
 
-From 3.10.0 on, a new GitHub release appears on the **Plugins** screen as **Update now**. To install releases automatically, click **Enable auto-updates** next to the plugin. WordPress checks about twice a day; **Check for updates**, under the plugin or on the MCP Connector settings page, checks at once.
+From 3.10.0 on, a new GitHub release appears on the **Plugins** screen as **Update now**. From 3.11.0 auto-updates are **on by default**; turn them off on the MCP Connector settings page or the Plugins screen. A waiting update shows as a notice in wp-admin and a count on the **MCP Connector** menu. WordPress checks about twice a day; **Check for updates**, under the plugin or on the MCP Connector settings page, checks at once.
 
 To move from 3.9.0 or older, install the zip by hand once:
 

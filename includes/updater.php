@@ -36,6 +36,77 @@ $wmc_update_checker->getVcsApi()->enableReleaseAssets(
 	\YahnisElsts\PluginUpdateChecker\v6p0\Vcs\Api::REQUIRE_RELEASE_ASSETS
 );
 
+define( 'WMC_PLUGIN_FILE', plugin_basename( WMC_PLUGIN_DIR . 'wordpress-mcp-connector.php' ) );
+
+/**
+ * Is this plugin on WordPress's own list of auto-updated plugins?
+ */
+function wmc_auto_update_is_on() {
+	return in_array( WMC_PLUGIN_FILE, (array) get_site_option( 'auto_update_plugins', array() ), true );
+}
+
+/**
+ * Add the plugin to, or remove it from, that list. The Plugins screen uses the same one.
+ */
+function wmc_set_auto_update( $on ) {
+	$plugins = array_diff( (array) get_site_option( 'auto_update_plugins', array() ), array( WMC_PLUGIN_FILE ) );
+	if ( $on ) {
+		$plugins[] = WMC_PLUGIN_FILE;
+	}
+	update_site_option( 'auto_update_plugins', array_values( $plugins ) );
+}
+
+// Auto-updates start switched on. This runs once, so turning them off stays off.
+add_action(
+	'init',
+	function () {
+		if ( ! get_site_option( 'wmc_auto_update_initialized' ) ) {
+			wmc_set_auto_update( true );
+			update_site_option( 'wmc_auto_update_initialized', 1 );
+		}
+	}
+);
+
+// The newer version waiting to be installed, or null. Reads the stored result, no request to GitHub.
+add_filter(
+	'wmc_available_update',
+	function () use ( $wmc_update_checker ) {
+		return $wmc_update_checker->getUpdate();
+	}
+);
+
+/**
+ * Warning with an "Update now" link.
+ */
+function wmc_render_update_notice( $version, $class = '' ) {
+	$url = wp_nonce_url(
+		self_admin_url( 'update.php?action=upgrade-plugin&plugin=' . rawurlencode( WMC_PLUGIN_FILE ) ),
+		'upgrade-plugin_' . WMC_PLUGIN_FILE
+	);
+	printf(
+		'<div class="notice notice-warning %s"><p><strong>MCP Connector:</strong> version %s is available. %s<a href="%s">Update now</a></p></div>',
+		esc_attr( $class ),
+		esc_html( $version ),
+		wmc_auto_update_is_on() ? 'It will be installed automatically, or you can do it now. ' : '',
+		esc_url( $url )
+	);
+}
+
+// Notice on every other admin screen. The settings page shows its own below.
+add_action(
+	'admin_notices',
+	function () {
+		$screen = get_current_screen();
+		if ( ! current_user_can( 'update_plugins' ) || ! $screen || in_array( $screen->id, array( 'toplevel_page_wmc-settings', 'update' ), true ) ) {
+			return;
+		}
+		$update = apply_filters( 'wmc_available_update', null );
+		if ( $update ) {
+			wmc_render_update_notice( $update->version );
+		}
+	}
+);
+
 // "Check for updates" button on the settings page.
 add_action(
 	'admin_post_wmc_check_update',
@@ -59,26 +130,41 @@ add_action(
 	}
 );
 
+// Auto-update on/off link on the settings page.
+add_action(
+	'admin_post_wmc_auto_update',
+	function () {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_die( 'You are not allowed to update plugins.' );
+		}
+		check_admin_referer( 'wmc_auto_update' );
+
+		wmc_set_auto_update( ! empty( $_GET['enable'] ) );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=wmc-settings' ) );
+		exit;
+	}
+);
+
 add_action(
 	'wmc_settings_notices',
-	function () use ( $wmc_update_checker ) {
+	function () {
 		if ( ! current_user_can( 'update_plugins' ) ) {
 			return;
 		}
 
+		$on = wmc_auto_update_is_on();
+		printf(
+			'<p>Automatic updates: <strong>%s</strong> &middot; <a href="%s">%s</a></p>',
+			$on ? 'On' : 'Off',
+			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wmc_auto_update&enable=' . ( $on ? '0' : '1' ) ), 'wmc_auto_update' ) ),
+			$on ? 'Turn off' : 'Turn on'
+		);
+
 		// Shown on every visit while an update is waiting, not only after a check.
-		$update = $wmc_update_checker->getUpdate();
+		$update = apply_filters( 'wmc_available_update', null );
 		if ( $update ) {
-			$file = plugin_basename( WMC_PLUGIN_DIR . 'wordpress-mcp-connector.php' );
-			$url  = wp_nonce_url(
-				self_admin_url( 'update.php?action=upgrade-plugin&plugin=' . rawurlencode( $file ) ),
-				'upgrade-plugin_' . $file
-			);
-			printf(
-				'<div class="notice notice-warning inline"><p>Version %s is available. <a href="%s">Update now</a></p></div>',
-				esc_html( $update->version ),
-				esc_url( $url )
-			);
+			wmc_render_update_notice( $update->version, 'inline' );
 			return;
 		}
 

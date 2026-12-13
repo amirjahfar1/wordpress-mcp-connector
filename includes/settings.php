@@ -16,9 +16,15 @@ class WMC_Settings {
 	}
 
 	public static function add_admin_menu() {
+		$menu_title = 'MCP Connector';
+		if ( current_user_can( 'update_plugins' ) && apply_filters( 'wmc_available_update', null ) ) {
+			// The same red count bubble WordPress puts on its Plugins menu.
+			$menu_title .= ' <span class="update-plugins count-1"><span class="plugin-count">1</span></span>';
+		}
+
 		add_menu_page(
 			'WordPress MCP Connector',
-			'MCP Connector',
+			$menu_title,
 			'manage_options',
 			'wmc-settings',
 			array( self::class, 'render_settings_page' ),

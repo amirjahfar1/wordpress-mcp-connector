@@ -2,6 +2,18 @@
 
 ---
 
+## [3.11.0] - 2026-12-14
+
+### Behaviour change
+- Auto-updates are switched **on** for this plugin once, on first load. Turn them off on the settings page or the Plugins screen; they stay off.
+
+### Added
+- A notice on admin screens, with **Update now**, while a newer version is waiting.
+- A count bubble on the **MCP Connector** menu.
+- Automatic updates on/off link on the settings page.
+
+---
+
 ## [3.10.2] - 2026-12-14
 
 No code changes. A release for testing updates from the Plugins screen and the settings page.
