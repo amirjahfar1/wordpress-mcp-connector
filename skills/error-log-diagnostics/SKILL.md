@@ -1,24 +1,32 @@
 ---
 name: error-log-diagnostics
-description: Pull PHP error logs, WordPress Site Health status, active plugins, and scheduled
-  cron jobs to diagnose what's silently breaking the site — which often causes SEO regressions
-  like broken schema output, failed sitemap generation, or timeouts. Use when asked to debug
-  site errors, check for PHP errors, or find what broke after an update.
+description: Read PHP error logs, versions and limits, active plugins, cron jobs and recent AI
+  changes to find what is silently breaking the site, which often causes SEO problems like
+  missing schema, a stale sitemap or timeouts. Use when asked to debug site errors, check for
+  PHP errors, or find what broke after an update.
 ---
 
 # Error Log Diagnostics
 
-SEO symptoms (missing schema, stale sitemap, slow indexing) are frequently caused by a technical failure elsewhere on the site — this skill finds the technical cause before any content fix is attempted.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+Find the technical cause before fixing content.
 
 ## Steps
 
-1. `wmc/get-error-logs` — recent PHP errors/warnings/fatals.
-2. `wmc/get-site-health` — WordPress's own health check (HTTPS, REST API, cron, background updates).
-3. `wmc/get-server-info` — PHP version, memory limit, key extensions. A low `memory_limit` or PHP <7.4 causes silent failures in bulk SEO operations.
-4. `wmc/get-plugins` — cross-reference error timestamps against plugin activation/update times to find the likely cause.
-5. `wmc/get-cron-jobs` — confirm WP-Cron isn't broken/disabled; sitemap regeneration, scheduled publishing, and some SEO plugins' background indexing all depend on it.
-6. Cross-reference: errors naming a specific plugin/theme file point to that plugin as the suspect; an empty or 404 sitemap combined with no recent cron run points to a stalled cron queue rather than a content issue.
+1. `wmc/get-error-logs` with `type` `wordpress` (debug.log), then `php`, then `woocommerce` for a store. "Log file not found" does not mean there are no errors: debug.log only exists when `WP_DEBUG_LOG` is on. Tell the user how to turn it on.
+2. `wmc/get-site-health` and `wmc/get-server-info`: WordPress and PHP versions, memory limit, HTTPS, free disk space. These are plain values, not WordPress's Site Health tests; for those send the user to Tools > Site Health.
+3. `wmc/get-plugins` with `status=active`: match plugin folders named in the errors. It has no install or update dates, so ask the user what was updated.
+4. `wmc/get-activity` and `wmc/list-changes`: was something changed through this connection just before the errors began? If so, see the `undo-and-activity` skill.
+5. `wmc/get-cron-jobs`: `next_run` is UTC. Many jobs with a `next_run` hours in the past mean cron is not running, which stops scheduled posts and background indexing.
+6. An error that names a plugin or theme file points to that plugin or theme.
+
+## Fixing
+
+- `wmc/clear-cache` is safe to try first.
+- `wmc/deactivate-plugin` only after a yes, one plugin at a time. Never deactivate WordPress MCP Connector: the connection would be gone.
+- Never edit plugin files to silence an error.
 
 ## Output format
 
-Chronological error summary, a most-likely-cause ranking, and a recommended next action (e.g. "disable plugin X to confirm", "increase PHP memory_limit", "clear cache and re-check cron").
+Errors by time, likely causes in order, and the next action for each. Do not repeat passwords, keys or personal data found in logs.

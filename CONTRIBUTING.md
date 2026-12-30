@@ -26,7 +26,7 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 ### Suggesting Features
 
-1. **Check existing discussions** on GitHub
+1. **Check existing issues** on GitHub
 2. **Describe the feature:**
    - What problem does it solve?
    - How would it work?
@@ -35,42 +35,20 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 ### Submitting Pull Requests
 
-#### Setup Development Environment
+#### Set up
 
 ```bash
-# Clone repository
 git clone https://github.com/amirjahfar1/wordpress-mcp-connector.git
-cd wordpress-mcp-connector
-
-# Install dependencies
-composer install
-
-# Create feature branch
 git checkout -b feature/your-feature-name
 ```
 
-#### Code Standards
+There are no dependencies to install. Put the folder in `wp-content/plugins/` of a test site with WordPress 6.9 or newer.
 
-- **PHP:** PSR-12 coding standards
-- **Naming:** snake_case for functions, camelCase for variables
-- **Documentation:** DocBlocks for all functions
-- **Permissions:** Always check `current_user_can()`
+#### Code standards
 
-#### Making Changes
-
-```bash
-# Create feature branch
-git checkout -b feature/my-feature
-
-# Make changes to files
-# Update documentation as needed
-
-# Commit with descriptive message
-git commit -m "feat: add new feature description"
-
-# Push to your fork
-git push origin feature/my-feature
-```
+- WordPress coding style, like the files around your change
+- Works on PHP 7.4
+- Check permissions for the object being changed, not only a general capability
 
 #### Commit Message Format
 
@@ -103,11 +81,9 @@ Fixes #123
 
 #### Testing
 
-Before submitting:
-1. Test all modified code
-2. Verify no errors in WordPress debug log
-3. Check functionality in admin panel
-4. Test with multiple WordPress versions
+1. `php -l` on every changed file
+2. Run the changed abilities on a test site and look at the result on the page
+3. No new entries in the WordPress debug log
 
 #### Creating Pull Request
 
@@ -121,96 +97,49 @@ Before submitting:
 
 ## Development Guidelines
 
-### Adding New Abilities
+### Adding new abilities
+
+New abilities belong to a module. Declare it once and register each ability with a toggle; the settings card, the enabled check and the system prompt text follow from that. `includes/activity-abilities.php` is the shortest example.
 
 ```php
-// In includes/abilities.php
+WMC_Tool::module( array(
+	'id'      => 'example',
+	'title'   => 'Example',
+	'icon'    => '🧩',
+	'toggles' => array(
+		'read' => array( 'label' => 'Read Examples', 'desc' => 'What it reads.', 'badge' => 'read' ),
+	),
+	'prompt'  => 'When to use these tools.',
+) );
 
-/**
- * Register new ability
- */
-private static function register_new_abilities() {
-    wp_register_ability(
-        'wmc/new-ability',
-        array(
-            'label'       => 'New Ability Label',
-            'description' => 'Clear description of what it does',
-            'category'    => 'wp-content-manager',
-            'input_schema' => array(
-                'type'       => 'object',
-                'properties' => array(
-                    'param_name' => array(
-                        'type'        => 'string',
-                        'description' => 'Parameter description',
-                    ),
-                ),
-                'required' => array('param_name'),
-            ),
-            'output_schema' => array('type' => 'object'),
-            'callback'         => array(self::class, 'callback_function_name'),
-            'permission_callback' => fn() => current_user_can('manage_options'),
-        )
-    );
-}
-
-/**
- * Callback function
- */
-public static function callback_function_name($input) {
-    // Check if enabled
-    if (!self::is_enabled('feature', 'operation')) {
-        return self::get_disabled_error('Operation');
-    }
-    
-    // Check permissions
-    if (!current_user_can('manage_options')) {
-        return array('success' => false, 'message' => 'Insufficient permissions');
-    }
-    
-    // Implement logic
-    // Return proper response
-    return array('success' => true, 'message' => 'Success message');
-}
+add_action( 'wmc_register_tools', function () {
+	WMC_Tool::register( 'wmc/new-ability', array(
+		'label'       => 'New Ability',
+		'description' => 'What it does and when to use it.',
+		'properties'  => array( 'post_id' => array( 'type' => 'integer', 'description' => 'Post ID.' ) ),
+		'required'    => array( 'post_id' ),
+		'readonly'    => true,
+		'toggle'      => array( 'example', 'read' ),
+		'permission'  => function ( $input = array() ) {
+			return current_user_can( 'edit_post', (int) ( $input['post_id'] ?? 0 ) );
+		},
+		'execute'     => 'my_callback',
+	) );
+} );
 ```
 
-### Adding Settings
+- Load the new file in `wordpress-mcp-connector.php`.
+- Always set `readonly` or `destructive`.
+- Return `WMC_Tool::error()` with a next step when something is wrong.
+- If undo cannot restore what the ability changes, add its name to `WMC_History::NO_UNDO`.
 
-```php
-// In includes/settings.php
-
-<h2>🆕 New Feature Category</h2>
-<table class="form-table">
-    <tr>
-        <th scope="row">
-            <label for="wmc_feature_read">
-                <input type="checkbox" id="wmc_feature_read" 
-                    name="wmc_abilities_config[feature][read]" value="1"
-                    <?php checked(self::is_ability_enabled('feature', 'read'), true); ?> />
-                Read Feature
-            </label>
-        </th>
-        <td>Allow reading feature data</td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="wmc_feature_write">
-                <input type="checkbox" id="wmc_feature_write" 
-                    name="wmc_abilities_config[feature][write]" value="1"
-                    <?php checked(self::is_ability_enabled('feature', 'write'), true); ?> />
-                Write Feature
-            </label>
-        </th>
-        <td>Allow modifying feature data</td>
-    </tr>
-</table>
-```
+[CLAUDE.md](CLAUDE.md) has the rules for the older files, versions and releases.
 
 ## Documentation
 
-- Update README.md for user-facing changes
-- Update CHANGELOG.md for version history
-- Add code comments for complex logic
-- Document new abilities in README
+- Add a new ability to the tool list in README.md and update the counts
+- Add it to the skill it belongs to
+- Update CHANGELOG.md
 
 ## Reporting Security Issues
 
@@ -226,24 +155,10 @@ Include:
 
 ## Review Process
 
-1. **Automated Checks**
-   - Code style validation
-   - PHP compatibility check
-   - Documentation check
-
-2. **Manual Review**
-   - Code quality review
-   - Security review
-   - Functionality testing
-
-3. **Approval & Merge**
-   - Requires at least one approval
-   - All checks must pass
-   - Changes merged to main
+A maintainer reviews the code, tries it on a test site and merges it.
 
 ## Community
 
-- **GitHub Discussions:** Share ideas and get feedback
 - **Issues:** Report bugs and request features
 - **Pull Requests:** Submit code contributions
 

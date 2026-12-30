@@ -1,0 +1,44 @@
+# Push a tag like v3.9.0 to publish a release with an installable plugin zip.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the plugin version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "^ \* Version: ${version}\$" wordpress-mcp-connector.php
+
+      - name: Check PHP syntax
+        run: |
+          git ls-files '*.php' | xargs -n1 php -l > /dev/null
+
+      - name: Build the plugin zip
+        run: |
+          git archive --format=zip --prefix=wordpress-mcp-connector/ -o wordpress-mcp-connector.zip HEAD \
+            wordpress-mcp-connector.php uninstall.php includes mcp-adapter-lib plugin-update-checker skills composer.json LICENSE \
+            README.md CHANGELOG.md SETUP.md INSTALL.md wmc_connect.py wmc_callback_server.py
+
+      - name: Write release notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            echo "Install or update with **wordpress-mcp-connector.zip** below (not \"Source code\"). See [Updating](https://github.com/${GITHUB_REPOSITORY}#updating)."
+            echo
+            awk -v v="## [${version}]" 'index($0, v) == 1 { on = 1; print; next } /^## \[/ { on = 0 } on' CHANGELOG.md
+          } > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" wordpress-mcp-connector.zip --title "$GITHUB_REF_NAME" --notes-file notes.md --latest

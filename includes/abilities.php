@@ -175,7 +175,7 @@ class WMC_Abilities {
 			'wmc/get-posts',
 			array(
 				'label'       => 'Get Posts',
-				'description' => 'Retrieve published blog posts with pagination, search, and filtering capabilities',
+				'description' => 'List blog posts by status, newest first, page by page. It has no search and no filter by category.',
 				'category'    => 'wp-content-manager',
 				'input_schema' => array(
 					'type'       => 'object',
@@ -810,14 +810,25 @@ class WMC_Abilities {
 			'wmc/create-media',
 			array(
 				'label'       => 'Create Media',
-				'description' => 'Upload a new media file (image, document, etc.)',
+				'description' => 'Upload a new media file (image, PDF, video, audio, document) from a URL, or from its bytes as base64. The file type must be one WordPress allows.',
 				'category'    => 'wp-content-manager',
 				'input_schema' => array(
 					'type'       => 'object',
 					'properties' => array(
 						'url'             => array(
 							'type'        => 'string',
-							'description' => 'Direct URL of the image/file to download and attach. Required to actually upload a real file.',
+							'description' => 'Direct URL of the file to download. Give either url or data.',
+						),
+						'data'            => array(
+							'type'        => 'string',
+							'description' => 'The file itself as base64, for files that have no public URL. Needs filename.',
+						),
+						'filename'        => array(
+							'type'        => 'string',
+							'description' => 'File name with extension, for example team-photo.jpg.',
+						),
+						'caption'         => array(
+							'type'        => 'string',
 						),
 						'title'           => array(
 							'type'        => 'string',
@@ -1136,7 +1147,7 @@ class WMC_Abilities {
 			'wmc/moderate-comment',
 			array(
 				'label'       => 'Moderate Comment',
-				'description' => 'Approve, unapprove, or trash a comment',
+				'description' => 'Approve or unapprove a comment, or move it to spam or trash',
 				'category'    => 'wp-content-manager',
 				'input_schema' => array(
 					'type'       => 'object',
@@ -1144,7 +1155,7 @@ class WMC_Abilities {
 						'id'     => array( 'type' => 'integer' ),
 						'status' => array(
 							'type'        => 'string',
-							'description' => 'approve, unapprove, or spam',
+							'enum'        => array( 'approve', 'unapprove', 'spam', 'trash' ),
 						),
 					),
 					'required'   => array( 'id', 'status' ),
@@ -2033,67 +2044,7 @@ class WMC_Abilities {
 			return self::get_disabled_error( 'Create' );
 		}
 
-		if ( ! empty( $input['url'] ) ) {
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			require_once ABSPATH . 'wp-admin/includes/media.php';
-
-			$parent_id     = ! empty( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-			$attachment_id = media_sideload_image( $input['url'], $parent_id, $input['title'] ?? '', 'id' );
-
-			if ( is_wp_error( $attachment_id ) ) {
-				return array(
-					'success' => false,
-					'message' => $attachment_id->get_error_message(),
-				);
-			}
-
-			$update = array( 'ID' => $attachment_id );
-			if ( isset( $input['title'] ) )       $update['post_title']   = $input['title'];
-			if ( isset( $input['description'] ) )  $update['post_content'] = $input['description'];
-			if ( count( $update ) > 1 )            wp_update_post( $update );
-
-			if ( isset( $input['alt_text'] ) ) {
-				update_post_meta( $attachment_id, '_wp_attachment_image_alt', $input['alt_text'] );
-			}
-
-			if ( $parent_id && ! empty( $input['set_as_featured'] ) ) {
-				set_post_thumbnail( $parent_id, $attachment_id );
-			}
-
-			return array(
-				'id'      => $attachment_id,
-				'url'     => wp_get_attachment_url( $attachment_id ),
-				'success' => true,
-			);
-		}
-
-		// No URL provided — metadata-only fallback
-		$media_data = array(
-			'post_title'   => $input['title'] ?? 'Media',
-			'post_content' => $input['description'] ?? '',
-			'post_status'  => 'inherit',
-			'post_type'    => 'attachment',
-		);
-
-		$attachment_id = wp_insert_post( $media_data );
-
-		if ( is_wp_error( $attachment_id ) ) {
-			return array(
-				'success' => false,
-				'message' => $attachment_id->get_error_message(),
-			);
-		}
-
-		if ( isset( $input['alt_text'] ) ) {
-			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $input['alt_text'] );
-		}
-
-		return array(
-			'id'      => $attachment_id,
-			'url'     => wp_get_attachment_url( $attachment_id ),
-			'success' => true,
-		);
+		return WMC_WP_Media::upload( (array) $input );
 	}
 
 	/**
@@ -2495,19 +2446,17 @@ class WMC_Abilities {
 			return self::get_disabled_error( 'Moderate' );
 		}
 
-		$status_map = array(
-			'approve'   => 1,
-			'unapprove' => 0,
-			'spam'      => 'spam',
-		);
+		$statuses = array( 'approve' => 'approve', 'unapprove' => 'hold', 'spam' => 'spam', 'trash' => 'trash' );
+		$status   = $statuses[ $input['status'] ] ?? '';
+		$comment  = get_comment( (int) $input['id'] );
+		if ( ! $comment || ! $status ) {
+			return array( 'success' => false, 'message' => $status ? 'Comment not found.' : 'Unknown status. Use approve, unapprove, spam or trash.' );
+		}
 
-		$result = wp_update_comment( array(
-			'comment_ID'       => $input['id'],
-			'comment_approved' => $status_map[ $input['status'] ] ?? 0,
-		) );
-
-		if ( ! $result ) {
-			return array( 'success' => false );
+		// Already there: WordPress reports that as a failure.
+		$current = array( 'approve' => 'approved', 'hold' => 'unapproved' )[ $status ] ?? $status;
+		if ( wp_get_comment_status( $comment ) !== $current && ! wp_set_comment_status( $comment, $status ) ) {
+			return array( 'success' => false, 'message' => 'The comment could not be changed.' );
 		}
 
 		return array( 'success' => true );
@@ -2701,7 +2650,7 @@ class WMC_Abilities {
 			'wmc/get-options',
 			array(
 				'label'       => 'Get Settings',
-				'description' => 'Retrieve WordPress settings (General, Reading, Writing, Discussion, Media)',
+				'description' => 'Read options by name. Passwords and API keys are shown as (hidden). Prefer wmc/get-settings, or wmc/get-option for one option.',
 				'category'    => 'wp-content-manager',
 				'input_schema' => array(
 					'type'       => 'object',
@@ -2735,6 +2684,7 @@ class WMC_Abilities {
 							'description' => 'The option name to update (e.g., "blogname", "blogdescription")',
 						),
 						'option_value' => array(
+							'type'        => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ),
 							'description' => 'The new value for the option',
 						),
 					),
@@ -2778,7 +2728,7 @@ class WMC_Abilities {
 
 		return array(
 			'success' => true,
-			'options' => $options,
+			'options' => WMC_Site::mask( $options ), // Any option can be asked for, keys and passwords too.
 		);
 	}
 
@@ -2969,7 +2919,7 @@ class WMC_Abilities {
 			'wmc/get-sidebars',
 			array(
 				'label'       => 'Get Widget Areas',
-				'description' => 'Retrieve all widget areas/sidebars and their widgets',
+				'description' => 'List the widget areas (sidebars) of the theme. Widgets inside them are not included.',
 				'category'    => 'wp-content-manager',
 				'output_schema' => array(
 					'type' => 'object',
@@ -2997,6 +2947,7 @@ class WMC_Abilities {
 							'description' => 'The option key to update',
 						),
 						'option_value' => array(
+							'type'        => array( 'string', 'number', 'boolean', 'array', 'object', 'null' ),
 							'description' => 'The new value',
 						),
 					),
@@ -3111,7 +3062,7 @@ class WMC_Abilities {
 			'wmc/get-theme-mods',
 			array(
 				'label'       => 'Get Theme Settings',
-				'description' => 'Retrieve current theme customization settings',
+				'description' => 'Retrieve current theme customization settings. Passwords and API keys are shown as (hidden).',
 				'category'    => 'wp-content-manager',
 				'output_schema' => array(
 					'type' => 'object',
@@ -3214,7 +3165,7 @@ class WMC_Abilities {
 
 		return array(
 			'success'     => true,
-			'theme_mods'  => $mods ?: array(),
+			'theme_mods'  => WMC_Site::mask( $mods ?: array() ),
 			'count'       => count( $mods ?: array() ),
 		);
 	}
@@ -3421,6 +3372,10 @@ class WMC_Abilities {
 			$seo_meta['meta_title'] = $aioseo_data ?: get_post_meta( $post_id, '_aioseo_title', true );
 			$seo_meta['meta_description'] = get_post_meta( $post_id, '_aioseo_description', true );
 			$seo_meta['meta_robots'] = get_post_meta( $post_id, '_aioseo_robots', true );
+		} else {
+			$seo_meta['meta_title'] = get_post_meta( $post_id, '_wmc_seo_title', true );
+			$seo_meta['meta_description'] = get_post_meta( $post_id, '_wmc_seo_description', true );
+			$seo_meta['meta_robots'] = get_post_meta( $post_id, '_wmc_seo_robots', true );
 		}
 
 		return array(
@@ -3491,13 +3446,17 @@ class WMC_Abilities {
 				$updated = true;
 			}
 		} else {
-			// Fallback: Update generic meta fields if no plugin detected
+			// No SEO plugin: WMC_SEO_Output prints these.
 			if ( isset( $input['meta_title'] ) ) {
-				update_post_meta( $post_id, '_meta_title', sanitize_text_field( $input['meta_title'] ) );
+				update_post_meta( $post_id, '_wmc_seo_title', sanitize_text_field( $input['meta_title'] ) );
 				$updated = true;
 			}
 			if ( isset( $input['meta_description'] ) ) {
-				update_post_meta( $post_id, '_meta_description', sanitize_text_field( $input['meta_description'] ) );
+				update_post_meta( $post_id, '_wmc_seo_description', sanitize_text_field( $input['meta_description'] ) );
+				$updated = true;
+			}
+			if ( isset( $input['meta_robots'] ) ) {
+				update_post_meta( $post_id, '_wmc_seo_robots', sanitize_text_field( $input['meta_robots'] ) );
 				$updated = true;
 			}
 		}
@@ -3549,6 +3508,10 @@ class WMC_Abilities {
 			$seo_meta['meta_title'] = get_post_meta( $page_id, '_aioseo_title', true );
 			$seo_meta['meta_description'] = get_post_meta( $page_id, '_aioseo_description', true );
 			$seo_meta['meta_robots'] = get_post_meta( $page_id, '_aioseo_robots', true );
+		} else {
+			$seo_meta['meta_title'] = get_post_meta( $page_id, '_wmc_seo_title', true );
+			$seo_meta['meta_description'] = get_post_meta( $page_id, '_wmc_seo_description', true );
+			$seo_meta['meta_robots'] = get_post_meta( $page_id, '_wmc_seo_robots', true );
 		}
 
 		return array(
@@ -3619,13 +3582,17 @@ class WMC_Abilities {
 				$updated = true;
 			}
 		} else {
-			// Fallback: Update generic meta fields if no plugin detected
+			// No SEO plugin: WMC_SEO_Output prints these.
 			if ( isset( $input['meta_title'] ) ) {
-				update_post_meta( $page_id, '_meta_title', sanitize_text_field( $input['meta_title'] ) );
+				update_post_meta( $page_id, '_wmc_seo_title', sanitize_text_field( $input['meta_title'] ) );
 				$updated = true;
 			}
 			if ( isset( $input['meta_description'] ) ) {
-				update_post_meta( $page_id, '_meta_description', sanitize_text_field( $input['meta_description'] ) );
+				update_post_meta( $page_id, '_wmc_seo_description', sanitize_text_field( $input['meta_description'] ) );
+				$updated = true;
+			}
+			if ( isset( $input['meta_robots'] ) ) {
+				update_post_meta( $page_id, '_wmc_seo_robots', sanitize_text_field( $input['meta_robots'] ) );
 				$updated = true;
 			}
 		}
@@ -3945,7 +3912,7 @@ class WMC_Abilities {
 						'short_description' => array( 'type' => 'string' ),
 						'regular_price'     => array( 'type' => 'string', 'description' => 'Price (e.g. "29.99")' ),
 						'sale_price'        => array( 'type' => 'string' ),
-						'status'            => array( 'type' => 'string', 'default' => 'publish' ),
+						'status'            => array( 'type' => 'string', 'enum' => array( 'draft', 'publish', 'pending', 'private' ), 'default' => 'draft', 'description' => 'New products are drafts. Send publish only when the user wants it live now.' ),
 						'stock_quantity'    => array( 'type' => 'integer' ),
 						'sku'               => array( 'type' => 'string' ),
 					),
@@ -4108,7 +4075,7 @@ class WMC_Abilities {
 
 		$product = new WC_Product_Simple();
 		$product->set_name( sanitize_text_field( $input['name'] ) );
-		$product->set_status( $input['status'] ?? 'publish' );
+		$product->set_status( $input['status'] ?? 'draft' );
 
 		if ( isset( $input['description'] ) ) {
 			$product->set_description( wp_kses_post( $input['description'] ) );
@@ -4137,7 +4104,8 @@ class WMC_Abilities {
 			'id'      => $id,
 			'name'    => $product->get_name(),
 			'url'     => get_permalink( $id ),
-			'message' => 'Product created successfully',
+			'status'  => $product->get_status(),
+			'message' => 'Product created' . ( 'publish' === $product->get_status() ? '' : ' as ' . $product->get_status() . ', not visible in the shop yet' ),
 		);
 	}
 
@@ -4187,6 +4155,7 @@ class WMC_Abilities {
 		$args = array(
 			'limit'  => (int) ( $input['per_page'] ?? 20 ),
 			'page'   => (int) ( $input['page'] ?? 1 ),
+			'type'   => 'shop_order', // Refunds have no customer.
 			'return' => 'objects',
 		);
 		if ( ! empty( $input['status'] ) ) {
@@ -4404,10 +4373,22 @@ class WMC_Abilities {
 		}
 
 		if ( in_array( $type, array( 'all', 'transients' ), true ) ) {
-			global $wpdb;
-			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_%'" );
-			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_site_transient_%'" );
-			$cleared[] = 'transients';
+			if ( 'transients' === $type ) {
+				global $wpdb;
+				$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_%' OR option_name LIKE '\\_site\\_transient\\_%'" );
+				wp_cache_flush(); // Autoloaded copies would bring them back.
+				$cleared[] = 'transients';
+			} else {
+				// Live transients hold carts, locks and sign-in limits of other plugins.
+				delete_expired_transients( true );
+				$cleared[] = 'expired_transients';
+			}
+		}
+
+		// Elementor keeps generated CSS files; without this an old design can stay visible.
+		if ( 'all' === $type && class_exists( '\Elementor\Plugin' ) && ! empty( \Elementor\Plugin::$instance->files_manager ) ) {
+			\Elementor\Plugin::$instance->files_manager->clear_cache();
+			$cleared[] = 'elementor_css';
 		}
 
 		// W3 Total Cache
@@ -4432,6 +4413,22 @@ class WMC_Abilities {
 		if ( class_exists( 'LiteSpeed_Cache_API' ) ) {
 			\LiteSpeed_Cache_API::purge_all();
 			$cleared[] = 'litespeed';
+		} elseif ( defined( 'LSCWP_V' ) ) {
+			do_action( 'litespeed_purge_all' );
+			$cleared[] = 'litespeed';
+		}
+
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+			$cleared[] = 'siteground';
+		}
+		if ( function_exists( 'wpfc_clear_all_cache' ) ) {
+			wpfc_clear_all_cache( true );
+			$cleared[] = 'wp_fastest_cache';
+		}
+		if ( class_exists( 'autoptimizeCache' ) ) {
+			\autoptimizeCache::clearall();
+			$cleared[] = 'autoptimize';
 		}
 
 		return array(

@@ -87,9 +87,9 @@ class WMC_Settings {
 				'title'     => 'WooCommerce Store Management',
 				'icon'      => '🏬',
 				'abilities' => array(
-					array( 'label' => 'Read Store Data', 'slug' => 'wmc/get-woo-*', 'desc' => 'Products, variations, orders, coupons, reviews, shipping, tax, reports.', 'badge' => 'read', 'key' => array( 'woo_manage', 'read' ), 'default' => 1 ),
-					array( 'label' => 'Change Store Data', 'slug' => 'wmc/create-woo-* · update-woo-*', 'desc' => 'Create and update store data.', 'badge' => 'write', 'key' => array( 'woo_manage', 'write' ), 'default' => 1 ),
-					array( 'label' => 'Delete and Refund', 'slug' => 'wmc/delete-woo-* · create-woo-refund', 'desc' => 'Delete store data and create refunds.', 'badge' => 'danger', 'key' => array( 'woo_manage', 'delete' ), 'default' => 1 ),
+					array( 'label' => 'Read Store Data', 'slug' => 'wmc/get-woo-*', 'desc' => 'Products, variations, orders, coupons, reviews, shipping, tax, reports. Also covers the reading woocommerce/* tools of WooCommerce itself.', 'badge' => 'read', 'key' => array( 'woo_manage', 'read' ), 'default' => 1 ),
+					array( 'label' => 'Change Store Data', 'slug' => 'wmc/create-woo-* · update-woo-*', 'desc' => 'Create and update store data. Also covers the woocommerce/* tools of WooCommerce itself.', 'badge' => 'write', 'key' => array( 'woo_manage', 'write' ), 'default' => 1 ),
+					array( 'label' => 'Delete and Refund', 'slug' => 'wmc/delete-woo-* · create-woo-refund', 'desc' => 'Delete store data and create refunds, also with the woocommerce/* tools of WooCommerce itself.', 'badge' => 'danger', 'key' => array( 'woo_manage', 'delete' ), 'default' => 1 ),
 				),
 			),
 			array(
@@ -274,6 +274,9 @@ class WMC_Settings {
 	}
 
 	public static function render_settings_page() {
+		if ( function_exists( 'wp_get_abilities' ) ) {
+			wp_get_abilities(); // Core registers abilities on first use, and the cards list their names.
+		}
 		$sections = self::get_sections();
 
 		$total   = 0;
@@ -445,7 +448,7 @@ class WMC_Settings {
 				<div class="wmc-stat">
 					<span class="wmc-stat-icon" style="background:#f59e0b">◈</span>
 					<div>
-						<div class="wmc-stat-num">18</div>
+						<div class="wmc-stat-num"><?php echo count( $sections ); ?></div>
 						<div class="wmc-stat-label">Categories</div>
 					</div>
 				</div>

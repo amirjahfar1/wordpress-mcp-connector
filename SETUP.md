@@ -3,7 +3,7 @@
 This guide walks you through connecting Claude to your WordPress site, step by step. It assumes you've never used a terminal before — every command is explained before you run it.
 
 There are two things you're setting up:
-1. **The WordPress plugin** — installed on your website, gives Claude up to 190 tools to control it.
+1. **The WordPress plugin** — installed on your website, gives Claude up to 267 tools to control it.
 2. **Node.js** — installed on *your computer* (the one running Claude), so Claude can talk to your site using the `@automattic/mcp-wordpress-remote` connector.
 
 No Python, no Composer, no database setup is required for normal use — those only matter if you're contributing code to this plugin (see the note at the end).
@@ -85,7 +85,7 @@ Then activate it from **Plugins → Installed Plugins** as in Option B.
 | PHP | 7.4+ |
 | WooCommerce | 5.0+ (optional — only if you want WooCommerce abilities) |
 | Rank Math or Yoast SEO | optional — needed for their SEO tools |
-| WPBakery Page Builder | optional — needed for the page editing tools |
+| Elementor or WPBakery Page Builder | optional — needed for their page editing tools |
 
 Already have an older version? See [Updating](README.md#updating).
 
@@ -183,20 +183,18 @@ To do it manually instead, create/edit `.mcp.json` in your project's root folder
 
 **Quick diagnostic endpoint**
 
-Visit this in a browser (replace with your domain) to confirm the plugin is wired up correctly:
 ```
 https://yoursite.com/wp-json/wmc/v1/diagnose
 ```
-It returns plugin version, ability count, WordPress version, and PHP version as JSON.
+
+In a browser this answers "401", which already shows that the plugin is active; "404" means it is not. With your user name and Application Password it returns the versions and the number of abilities:
+
+```bash
+curl -u "USER:APP PASSWORD" https://yoursite.com/wp-json/wmc/v1/diagnose
+```
 
 ---
 
 ## Note for contributors (not needed for normal use)
 
-If you're modifying the plugin's PHP code itself, `composer.json` lists optional dev tools (`phpcs`, `phpstan`) for linting/static analysis:
-
-```bash
-composer install
-```
-
-This is entirely optional and only relevant if you're editing the plugin's source — it is **not** required to install or use the plugin on a WordPress site.
+If you're modifying the plugin's PHP code itself, see [CONTRIBUTING.md](CONTRIBUTING.md). There is nothing to install with Composer.

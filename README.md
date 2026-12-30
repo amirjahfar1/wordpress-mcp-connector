@@ -1,14 +1,33 @@
 # WordPress MCP Connector
 
-A WordPress plugin that gives Claude **190 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Rank Math, Yoast SEO, WPBakery, security, backups, and more. A site only shows the tools for the plugins it runs.
+A WordPress plugin that gives Claude **267 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
-**Version:** 3.11.0 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
+**Version:** 3.14.0 &nbsp;|&nbsp; **Requires:** WordPress 6.9+ &nbsp;|&nbsp; **PHP:** 7.4+ &nbsp;|&nbsp; **WooCommerce:** 5.0+ (optional)
 
 ---
 
 New here? The full non-technical walkthrough — including installing Node.js and troubleshooting — is in **[SETUP.md](SETUP.md)**. The steps below are the short version.
+
+## What's new in 3.14.0
+
+- **All WordPress content:** posts of any type, terms of any taxonomy, menu items, site settings and plugin options. One sentence in a long page can change without sending the whole page.
+- **Find a text anywhere** on the site, with the tool that edits it.
+- **Performance report, security scan and hardening switches.**
+- **Files, database tables, WP-CLI jobs and other plugins' REST routes** for experts. Everything that writes there is off until you enable it.
+- **SEO without an SEO plugin:** saved titles, descriptions, noindex and social previews now appear on the page. If you saved such values earlier, check them before you update.
+- New WooCommerce products are drafts, and sales reports count all orders.
+
+## What's new in 3.13.0
+
+- **Elementor.** The AI can build complete Elementor pages, change any element, replace text across the site and update site colors and fonts. Pages stay fully editable in Elementor. New pages start as drafts, and every change can be undone.
+
+## What's new in 3.12.0
+
+- **Undo.** Say "undo that" and the AI puts posts, pages, products, menus, categories, settings, custom fields and files back to how they were. Changes are kept for 30 days. Not covered: orders and refunds, deleted media files, plugin installs, WP-CLI and database search-replace.
+- **Activity log.** Ask "what was changed today?" or "what failed?". Every call is recorded with tool, client, user and error.
+- Pages built with Elementor, Bricks or WPBakery are protected from edits that would do nothing or break the layout.
 
 ## What's new in 3.10.0
 
@@ -106,6 +125,9 @@ You do not need to name tools. Say what you want; the AI receives the usage rule
 | "Add FAQ schema to this post" (Rank Math) | Reads, writes and verifies the schema |
 | "Redirect /old-page to /new-page" | Rank Math redirection, or this plugin's redirect list on Yoast |
 | "Change the heading on the home page" (WPBakery) | Edits only that element; asks before touching the front page |
+| "Build a landing page for ..." (Elementor) | Builds the whole page as a draft that you can edit in Elementor |
+| "Our phone number changed, fix it everywhere" | Finds every place, shows the list, changes each after your yes |
+| "What did you change today?" / "Undo that" | Lists the changes; puts them back after your yes |
 
 ### Rank Math and Yoast differences
 
@@ -132,15 +154,21 @@ Skills are step-by-step instructions that chain tools into one workflow. To use 
 | [`yoast-seo`](skills/yoast-seo/SKILL.md) | Edit SEO on a Yoast site |
 | [`seo-settings`](skills/seo-settings/SKILL.md) | Verification codes, breadcrumbs, URL bases and other site-wide settings |
 | [`wpbakery-page-editing`](skills/wpbakery-page-editing/SKILL.md) | Edit WPBakery pages safely |
+| [`elementor-page-building`](skills/elementor-page-building/SKILL.md) | Build and edit Elementor pages |
+| [`undo-and-activity`](skills/undo-and-activity/SKILL.md) | See what was changed and undo it |
+| [`wordpress-content-editing`](skills/wordpress-content-editing/SKILL.md) | Posts, pages, images, categories, comments: which tool for which page |
+| [`woocommerce-store-management`](skills/woocommerce-store-management/SKILL.md) | Products, orders, coupons, reports, import |
+| [`site-maintenance`](skills/site-maintenance/SKILL.md) | Users, plugins, themes, menus, settings, speed, backups, developer tools |
+| [`security-check`](skills/security-check/SKILL.md) | Look for signs of a hack, isolate bad files, basic protection |
 | [`on-page-seo-audit`](skills/on-page-seo-audit/SKILL.md) | Deep SEO audit of a single post/page/product |
 | [`meta-bulk-optimizer`](skills/meta-bulk-optimizer/SKILL.md) | Bulk-generate missing SEO titles/descriptions/keywords |
 | [`duplicate-content-canonical-check`](skills/duplicate-content-canonical-check/SKILL.md) | Find and fix duplicate meta with rewrites or canonical URLs |
-| [`site-wide-seo-health-check`](skills/site-wide-seo-health-check/SKILL.md) | Full-site scan for missing/duplicate meta, broken links, 404s, sitemap gaps |
-| [`indexability-audit`](skills/indexability-audit/SKILL.md) | Find pages accidentally blocked by noindex, robots.txt, or sitemap exclusion |
-| [`broken-link-redirect-fixer`](skills/broken-link-redirect-fixer/SKILL.md) | Detect broken links/404s and set up 301 redirects |
+| [`site-wide-seo-health-check`](skills/site-wide-seo-health-check/SKILL.md) | Full-site scan for missing meta, duplicate titles, broken links, 404s, sitemap gaps |
+| [`indexability-audit`](skills/indexability-audit/SKILL.md) | Find pages accidentally blocked by noindex, robots.txt or a canonical, or missing from the sitemap |
+| [`broken-link-redirect-fixer`](skills/broken-link-redirect-fixer/SKILL.md) | Find broken links and 404s and set up 301 redirects |
 | [`slug-permalink-audit`](skills/slug-permalink-audit/SKILL.md) | Flag non-SEO-friendly slugs and fix permalink structure |
-| [`error-log-diagnostics`](skills/error-log-diagnostics/SKILL.md) | Diagnose PHP errors/site health issues causing SEO regressions |
-| [`image-seo-fixer`](skills/image-seo-fixer/SKILL.md) | Add missing alt text and compress oversized images |
+| [`error-log-diagnostics`](skills/error-log-diagnostics/SKILL.md) | Diagnose PHP errors, cron and version problems |
+| [`image-seo-fixer`](skills/image-seo-fixer/SKILL.md) | Add missing alt text and list oversized images |
 | [`schema-markup-builder`](skills/schema-markup-builder/SKILL.md) | Add/verify JSON-LD schema (Article, Product, FAQ, HowTo, etc.) |
 | [`social-preview-optimizer`](skills/social-preview-optimizer/SKILL.md) | Fix Open Graph/Twitter Card previews for social sharing |
 | [`woocommerce-product-seo-optimizer`](skills/woocommerce-product-seo-optimizer/SKILL.md) | SEO audit/fixes for product pages and categories |
@@ -150,13 +178,22 @@ Skills are step-by-step instructions that chain tools into one workflow. To use 
 
 ## All tools
 
-Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools appear only when that plugin is active. Run them through `mcp-adapter-execute-ability`; `mcp-adapter-get-ability-info` shows each tool's parameters.
+Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoast tools appear only when that plugin is active. Run them through `mcp-adapter-execute-ability`; `mcp-adapter-get-ability-info` shows each tool's parameters.
 
 ### Start here (1)
 
 | Tool | What it does |
 |---|---|
-| `wmc/inspect-post` | CALL THIS FIRST before editing any post, page or product. Takes post_id or url. Returns the editor type, where the content is stored, which tool to use, the full... |
+| `wmc/inspect-post` | Use first before any edit. Takes `post_id` or `url`; returns the editor, where the content is stored, which tool to use, the content and the SEO plugin |
+
+### Activity and undo (4)
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-activity` | Recent calls: tool, client, user, duration, error |
+| `wmc/list-changes` | What was created, updated or deleted |
+| `wmc/get-change` | One change, before and after |
+| `wmc/undo-change` | Undo one change, one call or a whole session |
 
 ### Rank Math (8)
 
@@ -167,9 +204,9 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/rankmath-delete-schema` | Permanently delete one schema from a post. Rank Math also switches off the post's default rich snippet. |
 | `wmc/rankmath-get-term-seo` | Read the stored Rank Math SEO fields of a category, tag, product category or other term. Empty values mean the Rank Math default template applies. |
 | `wmc/rankmath-set-redirect` | Create a redirection, or update one by id (read ids with rank-math/get-redirections). On update only the fields you send change. |
-| `wmc/rankmath-set-schema` | Add a Rank Math schema to a post, or replace an existing one by passing its schema_id (read it with rank-math/get-post-schema). The whole schema object is replaced on... |
-| `wmc/rankmath-set-seo` | Set Rank Math SEO fields on a post, page, product or custom post type. Only the fields you send change; an empty string (or empty robots array) resets that field to... |
-| `wmc/rankmath-set-term-seo` | Set Rank Math SEO fields on a category, tag, product category or other term. Only the fields you send change; an empty string resets that field. The term's own name... |
+| `wmc/rankmath-set-schema` | Add a Rank Math schema to a post, or replace one by `schema_id` (read it with `rank-math/get-post-schema`) |
+| `wmc/rankmath-set-seo` | Set Rank Math SEO fields on a post, page or product. Only the fields you send change; an empty string resets a field |
+| `wmc/rankmath-set-term-seo` | The same for a category, tag or product category. The name and description of the term stay as they are |
 
 ### Yoast SEO (4)
 
@@ -177,16 +214,46 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 |---|---|
 | `wmc/yoast-get-post-seo` | Read the stored Yoast SEO fields of a post, page, product or custom post type. Empty values mean the Yoast template applies. |
 | `wmc/yoast-get-term-seo` | Read the stored Yoast SEO fields of a category, tag, product category or other term. |
-| `wmc/yoast-set-post-seo` | Set Yoast SEO fields on a post, page, product or custom post type. Only the fields you send change; an empty string (or empty list) resets a field. Returns stored... |
-| `wmc/yoast-set-term-seo` | Set Yoast SEO fields on a category, tag, product category or other term. The term's own name and description are never touched. Only the fields you send change; an... |
+| `wmc/yoast-set-post-seo` | Set Yoast SEO fields on a post, page or product. Only the fields you send change; an empty string resets a field |
+| `wmc/yoast-set-term-seo` | The same for a category, tag or product category. The name and description of the term stay as they are |
 
 ### Site-wide SEO settings (3)
 
 | Tool | What it does |
 |---|---|
 | `wmc/seo-get-settings` | Read the site-wide settings of the active SEO plugin (Rank Math or Yoast) and the WooCommerce permalink bases. Lists the keys this site does not support, with the reason. |
-| `wmc/seo-set-verification-code` | Save a Google Search Console, Bing, Yandex, Baidu or Pinterest verification code in the active SEO plugin and check that it appears on the home page. Accepts the code... |
-| `wmc/seo-update-settings` | Change site-wide SEO settings (Rank Math or Yoast) and WooCommerce permalink bases. Only the keys you send change. Use dry_run first. Keys that change public URLs... |
+| `wmc/seo-set-verification-code` | Save a Google, Bing, Yandex, Baidu or Pinterest verification code and check that it appears on the home page |
+| `wmc/seo-update-settings` | Change site-wide SEO settings and WooCommerce URL bases. `dry_run` first; keys that change public URLs need `confirm_url_change` |
+
+### Elementor (25, when Elementor is active)
+
+| Tool | What it does |
+|---|---|
+| `wmc/elementor-status` | Version, which editor the site uses, breakpoints |
+| `wmc/elementor-inspect` | Element tree of a page |
+| `wmc/elementor-get-element` | All settings of one element |
+| `wmc/elementor-list-widgets` | Widgets on this site |
+| `wmc/elementor-get-widget-schema` | Settings of a widget, a container, a page or the site design |
+| `wmc/elementor-find-text` | Find words or links on all Elementor pages |
+| `wmc/elementor-get-kit` | Site colors and fonts |
+| `wmc/elementor-list-templates` | Saved templates |
+| `wmc/elementor-export-page` | Page as Elementor JSON |
+| `wmc/elementor-build-page` | Create a whole page in one call |
+| `wmc/elementor-duplicate-page` | Copy a page as a draft |
+| `wmc/elementor-import-page` | Create a draft from Elementor JSON |
+| `wmc/elementor-save-template` | Save a page or section as a template |
+| `wmc/elementor-add-elements` | Add containers or widgets |
+| `wmc/elementor-update-elements` | Change one or more elements |
+| `wmc/elementor-move-element` | Move an element |
+| `wmc/elementor-duplicate-element` | Copy an element |
+| `wmc/elementor-remove-element` | Remove an element |
+| `wmc/elementor-update-page-settings` | Title, status, layout, background |
+| `wmc/elementor-replace-text` | Replace words or links |
+| `wmc/elementor-apply-template` | Insert a template |
+| `wmc/elementor-regenerate-css` | Rebuild generated styles |
+| `wmc/elementor-update-colors` | Site colors |
+| `wmc/elementor-update-fonts` | Site fonts |
+| `wmc/elementor-update-site-settings` | Default buttons, headings, links, layout |
 
 ### WPBakery (8)
 
@@ -209,12 +276,97 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/create-post` | Create a new blog post with title, content, status, categories, tags, and optional scheduled date |
 | `wmc/delete-page` | Permanently delete a WordPress page (Admin/Editor only) |
 | `wmc/delete-post` | Permanently delete a blog post (Admin/Editor only) |
-| `wmc/get-pages` | Retrieve all WordPress pages |
-| `wmc/get-post-meta` | Read custom fields / ACF fields for any post or page |
-| `wmc/get-posts` | Retrieve published blog posts with pagination, search, and filtering capabilities |
+| `wmc/get-pages` | List published pages |
+| `wmc/get-post-meta` | Read custom fields / ACF fields for any post or page. Keys and passwords are hidden |
+| `wmc/get-posts` | List blog posts by status, page by page. To search use `wmc/query-posts` |
 | `wmc/update-page` | Update an existing WordPress page, including rescheduling via "date" |
 | `wmc/update-post` | Update an existing blog post, including rescheduling via the optional "date" field |
 | `wmc/update-post-meta` | Set or update a custom field on any post or page |
+
+### Content of any type (10)
+
+| Tool | What it does |
+|---|---|
+| `wmc/duplicate-post` | Copy a post as a draft |
+| `wmc/get-page-html` | What a visitor really gets, as HTML or text |
+| `wmc/list-post-types` | Post types of the site |
+| `wmc/list-taxonomies` | Taxonomies of the site |
+| `wmc/patch-post-content` | Change a piece of text without sending the whole content |
+| `wmc/query-posts` | Find posts of any type by text, date, author, term or custom field |
+| `wmc/restore-post` | Bring posts back from the trash |
+| `wmc/save-post` | Create or change a post of any type, with terms, custom fields and featured image |
+| `wmc/search-content` | Find a text in posts, page builder data, custom fields, terms, menus and widgets |
+| `wmc/trash-post` | Move posts to the trash |
+
+### Terms of any taxonomy (4)
+
+| Tool | What it does |
+|---|---|
+| `wmc/delete-term` | Delete a term |
+| `wmc/get-terms` | List or search terms |
+| `wmc/save-term` | Create or change a term |
+| `wmc/set-post-terms` | Add, replace or remove the terms of posts |
+
+### Menu items (5)
+
+| Tool | What it does |
+|---|---|
+| `wmc/delete-menu-item` | Remove an item |
+| `wmc/get-menu` | A menu as a tree, or all menus with their locations |
+| `wmc/reorder-menu` | Change the order and nesting |
+| `wmc/save-menu-item` | Add or change an item |
+| `wmc/update-menu` | Rename a menu or give it a theme location |
+
+### Site settings and options (4)
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-option` | Read an option of a plugin or theme, or search option names |
+| `wmc/get-settings` | Everything on the Settings screens |
+| `wmc/patch-option` | Change single keys inside an option |
+| `wmc/update-settings` | Change settings, home page, logo and icon |
+
+### Images and user details (3)
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-user` | Details of one user |
+| `wmc/resize-media` | Make a resized, cropped or converted copy |
+| `wmc/set-featured-image` | Set or remove a featured image |
+
+### Performance and security (5)
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-hardening` | Which protection switches are on |
+| `wmc/performance-report` | Load time, size, caching and heavy options, measured from the server |
+| `wmc/search-access-log` | Search the access log of the server |
+| `wmc/security-scan` | Changed core files, suspicious files, risky settings, outdated software, users |
+| `wmc/set-hardening` | Six protection switches, such as blocking XML-RPC |
+
+### Expert tools (17)
+
+All are off until you enable them, except `rest-discover` and `rest-get`.
+
+| Tool | What it does |
+|---|---|
+| `wmc/delete-file` | Delete a file |
+| `wmc/delete-rows` | Delete table rows |
+| `wmc/describe-table` | Columns of a table |
+| `wmc/edit-file` | Change part of a file; a PHP error is refused |
+| `wmc/get-wp-cli-job` | Result of a background job |
+| `wmc/insert-row` | Add a table row |
+| `wmc/list-quarantine` | Files in quarantine |
+| `wmc/list-tables` | Database tables |
+| `wmc/quarantine-file` | Put a suspicious file out of use |
+| `wmc/query-db` | Read-only database query |
+| `wmc/rest-discover` | REST routes of the site |
+| `wmc/rest-get` | Read from a REST route |
+| `wmc/rest-write` | Write to a REST route |
+| `wmc/restore-quarantined-file` | Put a file back |
+| `wmc/search-files` | Search inside files |
+| `wmc/start-wp-cli-job` | Run a long WP-CLI command in the background |
+| `wmc/update-rows` | Change table rows |
 
 ### Categories and tags (8)
 
@@ -235,8 +387,8 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 |---|---|
 | `wmc/bulk-delete-media` | Delete multiple media files in one call |
 | `wmc/bulk-update-media` | Update alt text, title, description, and caption for multiple media items in one call |
-| `wmc/compress-images` | Regenerate WordPress image thumbnails for selected media items |
-| `wmc/create-media` | Upload a new media file (image, document, etc.) |
+| `wmc/compress-images` | Rebuild thumbnail sizes. Does not make files smaller |
+| `wmc/create-media` | Upload an image, PDF or other allowed file from a URL or as base64, optionally as featured image |
 | `wmc/delete-media` | Delete a media file (Admin/Editor only) |
 | `wmc/get-media` | Retrieve uploaded media files |
 | `wmc/get-media-details` | Get full metadata of a single media item (alt text, caption, description, dimensions, file size, attached post) |
@@ -250,7 +402,7 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 |---|---|
 | `wmc/delete-comment` | Permanently delete a comment (Admin/Editor only) |
 | `wmc/get-comments` | Retrieve post comments |
-| `wmc/moderate-comment` | Approve, unapprove, or trash a comment |
+| `wmc/moderate-comment` | Approve or unapprove a comment, or move it to spam or trash |
 
 ### Users and security (10)
 
@@ -290,13 +442,15 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/delete-menu` | Delete a WordPress menu |
 | `wmc/get-cron-jobs` | List all scheduled WordPress cron jobs |
 | `wmc/get-menus` | Retrieve all registered menus and their items |
-| `wmc/get-options` | Retrieve WordPress settings (General, Reading, Writing, Discussion, Media) |
-| `wmc/get-sidebars` | Retrieve all widget areas/sidebars and their widgets |
+| `wmc/get-options` | Read options by name. Passwords and API keys are hidden |
+| `wmc/get-sidebars` | List widget areas (without the widgets in them) |
 | `wmc/manage-transients` | Get, set, or delete WordPress transients |
-| `wmc/update-option` | Modify WordPress settings |
+| `wmc/update-option` | Change basic settings such as site title, tagline and posts per page. Other options are refused |
 | `wmc/update-widget-option` | Modify widget options/settings |
 
-### SEO (works with any SEO plugin) (30)
+### SEO, general tools (30)
+
+The reports work on every site. For writing on Rank Math and Yoast sites the tools above are used instead. Without an SEO plugin this plugin prints the saved title, description, robots, canonical and social tags itself; the focus keyword is only stored. With SEOPress, The SEO Framework, Slim SEO or Squirrly the writing tools refuse. All in One SEO is not tested.
 
 | Tool | What it does |
 |---|---|
@@ -304,23 +458,23 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/bulk-set-focus-keywords` | Set focus keywords for multiple posts at once |
 | `wmc/bulk-set-robots` | Set noindex/nofollow for multiple posts at once |
 | `wmc/bulk-update-seo` | Update SEO title and description for multiple posts/pages at once (Yoast, Rank Math, AIOSEO) |
-| `wmc/detect-seo-setup` | ALWAYS call this first before any SEO read/write operation. Returns which SEO plugin is active (Yoast/RankMath/AIOSEO/none), its version, supported content types,... |
-| `wmc/exclude-from-sitemap` | Include or exclude a specific post/page from the XML sitemap |
-| `wmc/get-404-logs` | List recent 404 errors tracked by WordPress (stored in transient/option) |
-| `wmc/get-broken-links` | Scan post content for internal broken links (404 pages) |
-| `wmc/get-page-seo-meta` | Retrieve SEO metadata (title, description) from Yoast, Rank Math, or All in One SEO plugins for pages |
+| `wmc/detect-seo-setup` | Which SEO plugin is active and which tools write its fields |
+| `wmc/exclude-from-sitemap` | Leave a post out of the sitemap, or put it back. Refused with Yoast, which has no such setting |
+| `wmc/get-404-logs` | Recent 404 hits, one row per hit |
+| `wmc/get-broken-links` | Internal links that lead nowhere, in posts, Elementor pages and menus |
+| `wmc/get-page-seo-meta` | Older version of `wmc/get-post-seo` |
 | `wmc/get-post-seo` | Get full SEO data for a post/page: title, description, focus keyword, robots, canonical URL, Open Graph, Twitter Card |
-| `wmc/get-post-seo-meta` | Retrieve SEO metadata (title, description) from Yoast, Rank Math, or All in One SEO plugins |
-| `wmc/get-schema-markup` | Get the current JSON-LD schema markup saved for a post/page |
+| `wmc/get-post-seo-meta` | Older version of `wmc/get-post-seo` |
+| `wmc/get-schema-markup` | Read the JSON-LD added by `wmc/add-schema-markup` |
 | `wmc/get-seo-audit` | Run an SEO health check on a post: title length, description length, keyword density, headings, image alt tags, internal links |
-| `wmc/get-sitemap-urls` | List all URLs registered in the WordPress sitemap (via SEO plugin or core sitemap) |
+| `wmc/get-sitemap-urls` | List the URLs in the real sitemap |
 | `wmc/get-term-seo` | Get SEO title and description for a category, tag, or product category/tag |
-| `wmc/manage-htaccess` | Read or write the .htaccess file |
-| `wmc/manage-redirects` | Get, add, or delete 301/302 redirects (stored in wp_options) |
-| `wmc/manage-robots-txt` | Read or write the robots.txt file |
-| `wmc/ping-search-engines` | Send sitemap ping to Google and Bing to request re-indexing |
+| `wmc/manage-htaccess` | Read, replace or append to the .htaccess file |
+| `wmc/manage-redirects` | List, add or delete 301/302 redirects of this plugin |
+| `wmc/manage-robots-txt` | Read or replace the robots.txt file |
+| `wmc/ping-search-engines` | Sends nothing: Google and Bing closed this service. Says what to do instead |
 | `wmc/posts-missing-seo` | List posts/pages that are missing SEO title, description, or focus keyword |
-| `wmc/seo-overview-report` | Get a full SEO status report for all posts: which ones are missing title, description, keyword, or have duplicate meta |
+| `wmc/seo-overview-report` | Missing title, description or keyword, lengths and duplicate titles for a post type |
 | `wmc/set-canonical-url` | Set or clear the canonical URL for a post/page to prevent duplicate content issues |
 | `wmc/set-focus-keyword` | Set the focus/target keyword for a post/page in Rank Math, Yoast, or AIOSEO |
 | `wmc/set-open-graph` | Set Facebook/WhatsApp Open Graph title, description, and image for a post/page |
@@ -328,8 +482,8 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/set-post-seo` | Set SEO title, description, focus keyword, canonical, robots for a post/page (auto-detects SEO plugin) |
 | `wmc/set-term-seo` | Set SEO title, description, and focus keyword for a category, tag, or product category/tag (Yoast, Rank Math, AIOSEO) |
 | `wmc/set-twitter-card` | Set Twitter/X Card title, description, and image for a post/page |
-| `wmc/update-page-seo-meta` | Update SEO metadata (title, description) for pages in Yoast, Rank Math, or All in One SEO |
-| `wmc/update-post-seo-meta` | Update SEO metadata (title, description) for posts in Yoast, Rank Math, or All in One SEO |
+| `wmc/update-page-seo-meta` | Older version of `wmc/set-post-seo` |
+| `wmc/update-post-seo-meta` | Older version of `wmc/set-post-seo` |
 
 ### Permalinks and slugs (8)
 
@@ -344,19 +498,20 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/set-permalink-structure` | Change the site-wide permalink structure. Flushes rewrite rules automatically. |
 | `wmc/set-post-slug` | Change the slug (URL name) of a post or page |
 
-### WooCommerce and product import (55)
+### WooCommerce and product import (56)
 
 | Tool | What it does |
 |---|---|
 | `wmc/add-woo-order-note` | Add a note to an order (customer-visible or private) |
 | `wmc/add-woo-shipping-method` | Add flat_rate, free_shipping, or local_pickup to a shipping zone |
 | `wmc/assign-woo-product-categories` | Set or append categories for a product. Pass append:true to add to existing categories instead of replacing them. |
+| `wmc/create-variable-product` | Create a variable product with attributes and variations (e.g. Size, Color) |
 | `wmc/create-woo-coupon` | Create a discount coupon (percentage, fixed cart, free shipping) |
 | `wmc/create-woo-order` | Manually create a new WooCommerce order |
-| `wmc/create-woo-product` | Create a new WooCommerce product |
+| `wmc/create-woo-product` | Create a product. Published at once unless you ask for a draft |
 | `wmc/create-woo-product-category` | Create a new product category |
 | `wmc/create-woo-product-tag` | Create a new product tag |
-| `wmc/create-woo-refund` | Refund an order partially or fully |
+| `wmc/create-woo-refund` | Record a full or partial refund. Does not send the money back |
 | `wmc/create-woo-review` | Add a review to a product |
 | `wmc/create-woo-shipping-zone` | Create a new shipping zone |
 | `wmc/create-woo-tax-rate` | Add a new tax rate |
@@ -384,11 +539,11 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/get-woo-product-tags` | List all product tags |
 | `wmc/get-woo-products` | List WooCommerce products (requires WooCommerce) |
 | `wmc/get-woo-reviews` | List product reviews with filtering |
-| `wmc/get-woo-sales-report` | Get sales data — total revenue, orders count, average order value by date range |
-| `wmc/get-woo-settings` | Read WooCommerce settings: currency, tax, checkout, account, email options |
+| `wmc/get-woo-sales-report` | Revenue, order count and average order by date. Partial refunds are not subtracted |
+| `wmc/get-woo-settings` | Read one group of store settings: general, products, tax, shipping, checkout, account or email |
 | `wmc/get-woo-shipping-zones` | List all shipping zones and their methods |
 | `wmc/get-woo-tax-rates` | List all tax rates |
-| `wmc/get-woo-top-products` | Get best-selling products by sales count or revenue |
+| `wmc/get-woo-top-products` | Best-selling products by quantity, with revenue |
 | `wmc/get-woo-variations` | List all variations of a variable product |
 | `wmc/import-woo-categories` | Import product categories from any public WooCommerce store |
 | `wmc/import-woo-products` | Import products from any public WooCommerce store including images, prices, categories, descriptions |
@@ -404,29 +559,28 @@ Every tool is listed below. WooCommerce, Rank Math, Yoast and WPBakery tools app
 | `wmc/update-woo-setting` | Update a specific WooCommerce setting by option name |
 | `wmc/update-woo-variation` | Update price, stock, SKU, or status of a specific variation |
 
-### Server, files, database and backups (13)
+### Server, files, database and backups (12)
 
 | Tool | What it does |
 |---|---|
 | `wmc/clear-cache` | Clear WordPress object cache and common caching plugins |
-| `wmc/create-backup` | Export WordPress database as SQL file to wp-content/uploads/wmc-backups/ |
-| `wmc/create-variable-product` | Create a variable product with attributes and variations (e.g. Size, Color) |
+| `wmc/create-backup` | Back up the database or the theme to wp-content/uploads/wmc-backups/ |
 | `wmc/execute-php` | Run custom PHP code on the server and return the output. Use with caution. |
 | `wmc/get-error-logs` | Read PHP error log or WordPress debug.log |
 | `wmc/get-server-info` | PHP version, memory limit, disk space, WordPress config, active extensions |
-| `wmc/get-site-health` | Retrieve WordPress site health information |
+| `wmc/get-site-health` | WordPress, PHP and database versions and limits |
 | `wmc/list-backups` | List all backup files created by the MCP Connector |
 | `wmc/list-files` | List files and directories in a given path |
-| `wmc/read-file` | Read contents of a theme or plugin file |
+| `wmc/read-file` | Read a theme or plugin file, whole or in parts |
 | `wmc/run-wp-cli` | Execute a WP-CLI command on the server (requires WP-CLI installed) |
-| `wmc/search-replace-db` | Find and replace text in WordPress database tables (handles serialized data). Useful for URL migration. |
+| `wmc/search-replace-db` | Find and replace text in the database. Previews by default |
 | `wmc/write-file` | Write or overwrite a file (theme/plugin). Creates file if not exists. |
 
 ## Settings
 
 **WP Admin -> MCP Connector** turns tools or whole groups on and off, generates the Application Password and gives the MCP config JSON.
 
-**Off until you enable them:** execute PHP, read and write files, WP-CLI, database search-replace, install or delete plugins and themes, WPBakery remove element, Rank Math and Yoast bulk editing and their plugin-wide abilities, Rank Math auto-fix and AI visibility.
+**Off until you enable them:** execute PHP, all file tools, WP-CLI, database tables and search-replace, writing to REST routes, install or delete plugins and themes, WPBakery remove element, Rank Math and Yoast bulk editing and their plugin-wide abilities, Rank Math auto-fix and AI visibility, and Elementor's own Atomic Editor tools.
 
 ## Updating
 
@@ -447,11 +601,13 @@ After updating from 3.7.0 or older, check these:
 - Usage tracking is off unless `wp-config.php` has `define( 'WMC_ALLOW_TRACKING', true );`.
 - On Yoast sites the older SEO writers use the new Yoast tools, bulk editing is off, and `wmc/exclude-from-sitemap` returns an error (Yoast never read that value).
 
-See [CHANGELOG.md](CHANGELOG.md) for the full list. The plugin does not update itself.
+After updating from 3.13.0 or older **without an SEO plugin**: open a few pages and check title and robots. SEO values saved earlier are now printed.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## Tested with
 
-WordPress 7.2 and PHP 8.3 on a local test site, with Yoast SEO 29.0, Rank Math 1.0.284 (free) and WooCommerce 11.4 beta. **WPBakery editing was tested with a stand-in, not the real WPBakery plugin**, and nothing was tested on a live site. Try an update on a staging site first.
+WordPress 7.2 with PHP 8.3 and MySQL 8.4 on a local test site, with Elementor 4.4.6 (free), Yoast SEO 29.0, Rank Math 1.0.284 (free) and WooCommerce 11.4 beta. **WPBakery editing was tested with a stand-in, not the real plugin.** Not tested with Elementor Pro, All in One SEO, on multisite or on a live site. Try an update on a staging site first.
 
 ---
 
@@ -483,7 +639,7 @@ WordPress 7.2 and PHP 8.3 on a local test site, with Yoast SEO 29.0, Rank Math 1
 ```
 https://yoursite.com/wp-json/wmc/v1/diagnose
 ```
-Returns plugin version, ability count, WordPress version, and PHP version.
+With your user name and Application Password it returns the versions and the ability count. In a browser it answers "401"; that is normal.
 
 ---
 

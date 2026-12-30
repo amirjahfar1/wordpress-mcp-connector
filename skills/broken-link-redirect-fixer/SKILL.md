@@ -1,24 +1,37 @@
 ---
 name: broken-link-redirect-fixer
-description: Detect broken internal/external links and real 404 hits, then set up 301 redirects
+description: Find broken internal links and real 404 hits, then set up 301 redirects
   to fix them. Use when asked to fix broken links, clean up 404s, or set up redirects.
 ---
 
 # Broken Link & Redirect Fixer
 
-404s from real visitors matter more than crawler-only broken links — prioritize accordingly, and never guess a redirect target without evidence.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+404s from real visitors matter more than broken links nobody clicks. Never guess a redirect target.
+
+## Pick the tools
+
+| | Rank Math active | Yoast or no SEO plugin |
+|---|---|---|
+| 404 hits | `rank-math/get-404-logs` (empty while its 404 Monitor module is off; then use `wmc/get-404-logs`) | `wmc/get-404-logs` |
+| List redirects | `rank-math/get-redirections` | `wmc/manage-redirects` with `action=list` |
+| Add a redirect | `wmc/rankmath-set-redirect` | `wmc/manage-redirects` with `action=add` |
+
+`wmc/detect-seo-setup` tells you which plugin is active. If Rank Math says Redirections is not available, or its list fails, ask the owner to enable the Redirections module.
 
 ## Steps
 
-1. `wmc/get-broken-links` — full broken link scan across content.
-2. `wmc/get-404-logs` — actual 404 hits from visitors, with hit counts.
-3. `wmc/manage-redirects` (action=list) — check existing redirects first to avoid duplicates or redirect chains.
-4. For each broken URL, determine a destination:
-   - If it's an old slug of a still-existing post, confirm the current slug with `wmc/get-post-slug` and redirect old → new.
-   - If the page was deleted but another live page now covers the same topic, redirect to that page.
-   - If there's no clear target, leave it out of the redirect list — do not redirect to the homepage as a default guess.
-5. `wmc/manage-redirects` (action=add) — create the confirmed 301 redirects. Show the full URL → destination mapping to the user and get confirmation first, since redirects are a standing, site-wide behavior change.
+1. Read the 404 hits. `wmc/get-404-logs` has one row per hit (last 1000), so count the rows per URL yourself. Ignore bot probes such as `/wp-login.php` variants or `.env`.
+2. `wmc/get-broken-links`: internal links in posts, Elementor pages and menus that lead nowhere, with the reason. It checks `limit` posts per call; continue with `offset`. `redirects: true` also lists links that work only through a redirect. Links to other sites are not checked.
+3. List existing redirects, to avoid duplicates and chains.
+4. Choose a destination for each broken URL:
+   - The page moved: its current address.
+   - Deleted, but another live page covers the topic: that page.
+   - No clear target: leave it out. Do not send it to the home page. On Rank Math, `type` 410 says "gone for good".
+5. Show the full old to new list and get a yes. Then add them. `from` is a path such as `/old-page`, not a full URL.
+6. Where one of our own pages has the bad link, fix the link too: `wmc/patch-post-content` for normal posts, `wmc/elementor-replace-text` for Elementor, `wmc/save-menu-item` for a menu.
 
 ## Output format
 
-Table: Broken URL | Hits/Referrers | Proposed Destination | Redirect Type, plus a separate "no clear destination — needs manual review" list.
+Table: Broken URL | Hits | Found in | Destination | Type, plus a "no clear destination" list.

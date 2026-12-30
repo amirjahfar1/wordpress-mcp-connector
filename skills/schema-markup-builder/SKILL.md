@@ -7,17 +7,44 @@ description: Add or verify JSON-LD structured data (Article, Product, FAQ, HowTo
 
 # Schema Markup Builder
 
-Schema properties must come from real page/product data — never fabricate a price, rating, or date that isn't actually on the page.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+Every value must come from the page or the product. Never invent a price, rating, review or date.
+
+## Pick the tools
+
+| Site | Read | Write |
+|---|---|---|
+| Rank Math | `rank-math/get-post-schema` | `wmc/rankmath-set-schema` (`schema` object with `@type`; pass `schema_id` to replace one) |
+| Yoast, page or article type | `wmc/yoast-get-post-seo` | `wmc/yoast-set-post-seo` with `schema_page_type` or `schema_article_type` |
+| Yoast, any other type; all other sites | `wmc/get-schema-markup` | `wmc/add-schema-markup` |
+
+`wmc/add-schema-markup` prints its own block in the page head, next to what the SEO plugin prints. Do not use it on a Rank Math site, or for a type that is already there.
 
 ## Steps
 
-1. `wmc/detect-seo-setup` — some SEO plugins already auto-emit certain schema types (e.g. Organization, WebSite); avoid duplicating what's already output.
-2. `wmc/get-schema-markup` per target post/product — check what's already present before adding more.
-3. Pick the schema type by content: blog post → Article/BlogPosting; WooCommerce product → Product (price/availability/rating pulled from `wmc/get-woo-product-detail` and `wmc/get-woo-product-meta`); page with Q&A content → FAQPage; tutorial → HowTo; contact/about page → LocalBusiness/Organization.
-4. Build the properties object entirely from real data pulled via the abilities above (title, author, dates, images, price, currency, stock status). Flag any required property that has no real source (e.g. missing GTIN) instead of inventing a value.
-5. `wmc/add-schema-markup` to apply. For bulk application (e.g. all products), confirm the target list with the user first.
-6. `wmc/get-schema-markup` again to verify it saved correctly.
+1. `wmc/inspect-post` for the ID and the content, `wmc/detect-seo-setup` for the SEO plugin.
+2. See what is already there. The read tools show only their own schema, so open the page source or ask the user to run Google's Rich Results Test. SEO plugins already add Article, WebPage, Organization and breadcrumbs. **WooCommerce adds Product schema to every product with a price:** add another only if it is really missing.
+3. Pick the type: article, FAQ, how-to, local business. Collect the data; list required values you do not have.
+4. Show the JSON and get a yes.
+5. Write, then read it back. On Rank Math check `verified`.
+
+## `schema_data` for `wmc/add-schema-markup`
+
+| `schema_type` | Keys |
+|---|---|
+| `Article` (use this for blog posts too) | `headline`, `author`, `description` |
+| `FAQPage` | `{"questions":[{"q":"...","a":"..."}]}` |
+| `HowTo` | `name`, `description`, `steps` (list of texts) |
+| `LocalBusiness` | `name`, `telephone`, `street`, `city`, `region`, `zip`, `country`, `hours` |
+| `Product` | `name`, `description`, `image`, `brand`, `price`, `currency`, `availability`. Always send the last three: they default to empty, USD and InStock |
+| `BreadcrumbList` | `items` with `name` and `url` |
+| `custom` | the complete JSON-LD object |
+
+- One block per post: a new call replaces the old one. For several types send `custom` with an `@graph`.
+- To remove it: `wmc/update-post-meta` with `meta_key` `_wmc_schema_markup` and `delete: true`.
+- Google shows FAQ results for few sites and how-to results no longer. Do not promise rich results.
 
 ## Output format
 
-Table: Content | Schema Type Applied | Key Properties Set | Missing/Flagged Properties (needs manual input).
+Content | Type | Values set | Missing values.

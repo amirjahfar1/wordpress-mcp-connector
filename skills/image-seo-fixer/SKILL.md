@@ -1,23 +1,28 @@
 ---
 name: image-seo-fixer
-description: Find images missing alt text and oversized/uncompressed images, then fix them —
-  add descriptive alt text and compress. Use when asked to fix image SEO, add alt tags, or
-  optimize images.
+description: Find images without alt text and oversized image files, and add descriptive alt
+  text. Use when asked to fix image SEO, add alt tags, or check image sizes.
 ---
 
 # Image SEO Fixer
 
-Alt text has to come from real context (filename, caption, the post it's attached to) — never invent a generic "image" description.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+Alt text comes from real context (the picture, file name, caption, the post it belongs to). Never write a generic description.
 
 ## Steps
 
-1. `wmc/get-media-without-alt` — list attachment IDs missing alt text (paginate for large libraries).
-2. For each, `wmc/get-media-details` — filename, caption, and the post(s) it's attached to.
-3. Draft alt text per image from the filename + surrounding post title/content: descriptive, under 125 characters, no "image of" / "picture of" filler, include the page's focus keyword only where it reads naturally.
-4. Show the full draft list (image, current alt, proposed alt, attached post) to the user and get confirmation — this is a bulk content change.
-5. `wmc/bulk-update-media` (or `wmc/update-media` per item) to apply.
-6. `wmc/compress-images` — regenerate thumbnail sizes. It does not reduce the original file size, so do not report size savings.
+1. `wmc/get-media-without-alt`: go through all pages with `page` and `per_page`.
+2. `wmc/get-media-details` per image: file name, caption, `attached_to`, size. Open the image if you can. If neither the picture nor the context tells you what it shows, ask.
+3. Draft: under 125 characters, no "image of", focus keyword only where it reads naturally. Purely decorative images may stay empty; list them separately.
+4. Show the whole list and get a yes.
+5. `wmc/bulk-update-media` with `items` of `id` and `alt_text`, or `wmc/update-media` for one.
+6. Images already placed in classic or block content keep the alt text written there. For important pages check the content with `wmc/inspect-post` and edit it with the tool it names.
+
+## Large files
+
+This plugin cannot shrink images. `wmc/compress-images` only rebuilds the thumbnail sizes, so never report saved space. List files with a large `file_size_kb` (over about 300) and suggest an image optimisation plugin or a smaller upload.
 
 ## Output format
 
-Table: Image ID | Filename | Attached Post | Proposed Alt Text. Followed by a compression summary: files compressed, total size saved. Confirm before steps 5 and 6 execute.
+Table: Image ID | File | Attached to | New alt text. Then the list of large files.

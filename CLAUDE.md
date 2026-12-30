@@ -1,7 +1,7 @@
 # WordPress MCP Connector — Project Instructions
 
 ## Plugin Location
-`Plugin/` directory — main file: `Plugin/wordpress-mcp-connector.php`
+Repository root. Main file: `wordpress-mcp-connector.php`
 
 ## Key Files
 | File | Purpose |
@@ -12,6 +12,20 @@
 | `includes/import-abilities.php` | Product import abilities |
 | `includes/seo-abilities.php` | SEO abilities (meta, OG, schema, sitemap, robots, reports) |
 | `includes/settings.php` | Admin settings page with enable/disable toggles |
+| `includes/class-wmc-guard.php` | `WMC_Tool`: guard around every ability, `register()` and `module()` for new ones |
+| `includes/class-wmc-history.php` | Records what abilities change, and undoes it |
+| `includes/class-wmc-log.php` | Call log and its database tables |
+| `includes/activity-abilities.php` | Activity and undo abilities; the shortest example of a module |
+| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, the settings checker (`-schema`) and the safe save (`-doc`). Read `docs/upgrade/ELEMENTOR_REFERENCE.md` before changing them |
+| `mcp-adapter-lib/` | Unmodified MCP Adapter and schema library, see its README |
+
+---
+
+## New groups of abilities: use a module
+
+Put a new group in its own file and declare it once with `WMC_Tool::module()` (see `includes/activity-abilities.php`), then register each ability with `WMC_Tool::register()` and `'toggle' => array( module_id, operation )`. The settings cards, defaults, enabled check, counts and the system prompt section come from that. The three MANDATORY RULE sections below are then already met; they apply by hand only to the older files.
+
+Always set `readonly` or `destructive`. Changes made through WordPress functions are recorded for undo without extra code. If an ability changes something undo cannot restore (own tables, raw SQL, external services), add its name to `WMC_History::NO_UNDO`.
 
 ---
 
@@ -119,7 +133,7 @@ Sites update themselves from the latest GitHub release, so a release reaches liv
 4. Build the zip and publish the release. The zip must be attached and named exactly `wordpress-mcp-connector.zip`, or sites will not see the update.
 
 ```bash
-git archive --format=zip --prefix=wordpress-mcp-connector/ -o wordpress-mcp-connector.zip vx.y.z wordpress-mcp-connector.php includes mcp-adapter-lib plugin-update-checker vendor skills composer.json LICENSE README.md CHANGELOG.md SETUP.md INSTALL.md wmc_connect.py wmc_callback_server.py
+git archive --format=zip --prefix=wordpress-mcp-connector/ -o wordpress-mcp-connector.zip vx.y.z wordpress-mcp-connector.php uninstall.php includes mcp-adapter-lib plugin-update-checker skills composer.json LICENSE README.md CHANGELOG.md SETUP.md INSTALL.md wmc_connect.py wmc_callback_server.py
 gh release create vx.y.z wordpress-mcp-connector.zip --title vx.y.z --notes "..." --latest
 ```
 

@@ -18,7 +18,7 @@ class WMC_Content {
 			'wmc/inspect-post',
 			array(
 				'label'       => 'Inspect Post',
-				'description' => 'CALL THIS FIRST before editing any post, page or product. Takes post_id or url. Returns the editor type, where the content is stored, which tool to use, the full stored content, SEO plugin and custom field keys.',
+				'description' => 'CALL THIS FIRST before editing any post, page or product. Takes post_id or url. Returns the editor type, where the content is stored, which tool to use, the full stored content, terms, author, parent, template, featured image, SEO plugin and custom field keys.',
 				'properties'  => array(
 					'post_id' => array( 'type' => 'integer', 'description' => 'Post, page, product or other post type ID.' ),
 					'url'     => array( 'type' => 'string', 'description' => 'Page URL, used when post_id is not known.' ),
@@ -50,6 +50,24 @@ class WMC_Content {
 		return $id ? current_user_can( 'edit_post', $id ) : current_user_can( 'edit_posts' );
 	}
 
+	/** Which editor holds the content: elementor, divi, bricks, wpbakery, blocks or classic. */
+	public static function editor( $id ) {
+		$content = (string) get_post_field( 'post_content', $id, 'raw' );
+		if ( 'builder' === get_post_meta( $id, '_elementor_edit_mode', true ) ) {
+			return 'elementor';
+		}
+		if ( 'on' === get_post_meta( $id, '_et_pb_use_builder', true ) ) {
+			return 'divi';
+		}
+		if ( get_post_meta( $id, '_bricks_page_content_2', true ) ) {
+			return 'bricks';
+		}
+		if ( false !== strpos( $content, '[vc_' ) || 'true' === get_post_meta( $id, '_wpb_vc_js_status', true ) ) {
+			return 'wpbakery';
+		}
+		return has_blocks( $content ) ? 'blocks' : 'classic';
+	}
+
 	public static function inspect( array $input ) {
 		$id   = self::resolve_id( $input );
 		$post = $id ? get_post( $id ) : null;
@@ -60,30 +78,28 @@ class WMC_Content {
 		$meta_keys = array_keys( get_post_meta( $id ) );
 		$content   = $post->post_content;
 
-		if ( 'builder' === get_post_meta( $id, '_elementor_edit_mode', true ) ) {
-			$editor = 'elementor';
+		$editor    = self::editor( $id );
+
+		if ( 'elementor' === $editor ) {
 			$where  = 'Post meta _elementor_data. Writing post_content changes NOTHING on the live page.';
-			$tool   = 'No Elementor editing tool exists yet. Tell the user to edit this page in Elementor.';
-		} elseif ( 'on' === get_post_meta( $id, '_et_pb_use_builder', true ) ) {
-			$editor = 'divi';
+			$tool   = defined( 'ELEMENTOR_VERSION' )
+				? 'wmc/elementor-inspect, then wmc/elementor-update-elements. Never write post_content or _elementor_data.'
+				: 'Elementor is not active. Do not rewrite this content.';
+		} elseif ( 'divi' === $editor ) {
 			$where  = 'Divi shortcodes in post_content.';
 			$tool   = 'No Divi editing tool exists yet. Do not rewrite the whole content.';
-		} elseif ( get_post_meta( $id, '_bricks_page_content_2', true ) ) {
-			$editor = 'bricks';
+		} elseif ( 'bricks' === $editor ) {
 			$where  = 'Post meta _bricks_page_content_2. Writing post_content changes NOTHING on the live page.';
 			$tool   = 'No Bricks editing tool exists yet. Tell the user to edit this page in Bricks.';
-		} elseif ( false !== strpos( $content, '[vc_' ) || 'true' === get_post_meta( $id, '_wpb_vc_js_status', true ) ) {
-			$editor = 'wpbakery';
+		} elseif ( 'wpbakery' === $editor ) {
 			$where  = 'WPBakery shortcodes in post_content.';
 			$tool   = defined( 'WPB_VC_VERSION' )
 				? 'wmc/wpbakery-inspect, then wmc/wpbakery-update-element. Never send the whole content to update-post or update-page.'
 				: 'WPBakery is not active. Do not rewrite this content.';
-		} elseif ( has_blocks( $content ) ) {
-			$editor = 'blocks';
+		} elseif ( 'blocks' === $editor ) {
 			$where  = 'Gutenberg blocks in post_content.';
 			$tool   = 'wmc/update-post or wmc/update-page. Send the complete content and keep all block comments unchanged.';
 		} else {
-			$editor = 'classic';
 			$where  = 'HTML in post_content.';
 			$tool   = 'wmc/update-post or wmc/update-page. Send the complete content.';
 		}
@@ -99,6 +115,16 @@ class WMC_Content {
 			$seo = array( 'plugin' => 'other or none', 'read' => 'wmc/get-post-seo', 'write' => 'wmc/set-post-seo' );
 		}
 
+		$terms = array();
+		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
+			$names = wp_get_object_terms( $id, $taxonomy, array( 'fields' => 'id=>name' ) );
+			if ( ! is_wp_error( $names ) && $names ) {
+				$terms[ $taxonomy ] = $names;
+			}
+		}
+		$image  = (int) get_post_thumbnail_id( $id );
+		$author = get_userdata( $post->post_author );
+
 		return array(
 			'post_id'           => $id,
 			'post_type'         => $post->post_type,
@@ -107,14 +133,23 @@ class WMC_Content {
 			'slug'              => $post->post_name,
 			'url'               => get_permalink( $id ),
 			'excerpt'           => $post->post_excerpt,
+			'date'              => $post->post_date,
 			'modified_gmt'      => $post->post_modified_gmt,
+			'author'            => array( 'id' => (int) $post->post_author, 'name' => $author ? $author->display_name : '' ),
+			'parent'            => (int) $post->post_parent,
+			'menu_order'        => (int) $post->menu_order,
+			'template'          => get_page_template_slug( $id ) ? get_page_template_slug( $id ) : 'default',
+			'comment_status'    => $post->comment_status,
+			'password_protected' => '' !== $post->post_password,
+			'terms'             => $terms,
+			'featured_image'    => $image ? array( 'id' => $image, 'url' => wp_get_attachment_url( $image ) ) : null,
 			'is_front_page'     => (int) get_option( 'page_on_front' ) === $id,
 			'editor'            => $editor,
 			'content_stored_in' => $where,
 			'edit_with'         => $tool,
 			'content'           => $content,
 			'seo'               => $seo + array( 'site_settings' => 'wmc/seo-get-settings, wmc/seo-update-settings, wmc/seo-set-verification-code' ),
-			'meta_keys'         => $meta_keys,
+			'meta_keys'         => $meta_keys, // Values: wmc/get-post-meta.
 		);
 	}
 }

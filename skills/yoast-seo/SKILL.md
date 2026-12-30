@@ -27,15 +27,26 @@ All names below are abilities: run them with `mcp-adapter-execute-ability`, and 
 - Titles accept Yoast variables such as `%%title%%`, `%%sep%%`, `%%sitename%%`.
 - Terms have no `nofollow`, `advanced_robots`, schema type or redirect.
 
+## Many posts
+
+`wmc/bulk-update-seo` (`items` with `post_id`, `seo_title`, `seo_description`), `wmc/bulk-set-focus-keywords` (`post_id`, `keyword`) and `wmc/bulk-set-robots`. They are off until the owner enables "Bulk SEO", save at once without a dry run, and take up to 100 items. Show the list and get a yes first.
+
+## Schema
+
+`schema_page_type` and `schema_article_type` set the type. For FAQ questions, products and other data see the `schema-markup-builder` skill.
+
 ## Redirects
 
 Yoast's redirect manager is Premium only. In the free plugin:
 
 - One existing, published post or page to another URL on the same site: `redirect_url` on `wmc/yoast-set-post-seo`.
-- Any other path (deleted content, other domain): `wmc/manage-redirects` (`add`, `list`, `delete`). This is this plugin's own redirect list, not Yoast's.
+- Any other path (deleted content, other domain): `wmc/manage-redirects` (`action` `add`, `list` or `delete`; `from` is a path such as `/old-page`). This is this plugin's own redirect list, not Yoast's.
 
 ## Rules
 
 - Do not write `_yoast_wpseo_*` post meta or `wpseo*` options with generic tools; the page would not update.
 - Yoast has one focus keyphrase in the free version, and no per-post sitemap switch (noindex removes a post from the sitemap).
+- Use the `wmc/yoast-*` tools, not the older `wmc/set-post-seo`, `wmc/set-term-seo` or `wmc/update-post-seo-meta`. `wmc/exclude-from-sitemap` is refused.
+- `yoast-seo/*` are Yoast's own abilities. Reading works; the ones that change the site are off until the owner enables them.
+- A mistake: `wmc/undo-change` with the `call_id` from the answer.
 - A disabled ability means the site owner turned it off. Ask; do not use another route.

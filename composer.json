@@ -20,14 +20,5 @@
   "homepage": "https://github.com/amirjahfar1/wordpress-mcp-connector",
   "require": {
     "php": ">=7.4"
-  },
-  "require-dev": {
-    "phpcs": "^3.7",
-    "phpstan/phpstan": "^1.0"
-  },
-  "autoload": {
-    "files": [
-      "wordpress-mcp-connector.php"
-    ]
   }
 }

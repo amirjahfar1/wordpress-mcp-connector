@@ -2,6 +2,95 @@
 
 ---
 
+## [3.14.0] - 2026-12-31
+
+Tested on WordPress 7.2 with PHP 8.2 and MySQL 8.4, with Elementor 4.4.6 (free) and WooCommerce on one site and Yoast SEO on another, including calls over MCP HTTP. Not tested on a live site, on multisite, on PHP 7.4 or with MariaDB.
+
+### Behaviour changes to check before updating a site
+- **Sites without an SEO plugin:** titles, descriptions, robots, canonical and social tags saved earlier with the SEO tools now appear on the page, including any `noindex`. Before, they were saved and never shown.
+- `wmc/create-woo-product` and `wmc/create-variable-product` create drafts unless `status` is sent.
+- The store switches (read, change, delete) now also apply to WooCommerce's own `woocommerce/*` tools when an AI client calls them.
+- `wmc/create-backup` no longer offers `uploads`; it never worked.
+
+### Added
+- **Content of any type:** `list-post-types`, `list-taxonomies`, `query-posts`, `save-post`, `patch-post-content` (change a piece of text without sending the whole page), `duplicate-post`, `trash-post`, `restore-post`, `get-page-html` (what a visitor really gets).
+- **Terms of any taxonomy:** `get-terms`, `save-term`, `delete-term`, `set-post-terms`.
+- **Menus:** `get-menu` (full tree), `update-menu` (name and theme locations), `save-menu-item`, `delete-menu-item`, `reorder-menu`.
+- **Settings:** `get-settings` and `update-settings` for all Settings screens, home page, logo and icon; `get-option` (also searches names) and `patch-option` for single keys inside plugin and theme options.
+- **Media and users:** `set-featured-image`, `resize-media` (makes a copy), `get-user`.
+- **Performance and security:** `performance-report`, `security-scan`, `get-hardening`, `set-hardening` (six protection switches), `search-access-log`.
+- **Search:** `search-content` finds a text in posts, page builder data, custom fields, terms, menus and widgets, and names the tool that edits it.
+- **REST fallback** for plugins without tools here: `rest-discover`, `rest-get`, and `rest-write` (off by default). Application passwords, passwords, MCP and batch routes are closed, and a switched-off tool cannot be reached this way.
+- **Off by default:** files (`search-files`, `edit-file`, `delete-file`, `quarantine-file`, `list-quarantine`, `restore-quarantined-file`), database (`list-tables`, `describe-table`, read-only `query-db`, `insert-row`, `update-rows`, `delete-rows`) and WP-CLI background jobs (`start-wp-cli-job`, `get-wp-cli-job`).
+- A PHP edit with a syntax error is refused, and a file change that makes the site fail is taken back.
+- Undo covers changed files and table rows.
+
+### Changed
+- `wmc/create-media` uploads any allowed file type, also from base64 (`data` with `filename`). Without a file it now fails; before, it created an empty media entry.
+- `wmc/get-broken-links` was rewritten: all post types by default, Elementor pages, menus, missing files and unpublished targets, with paging.
+- `wmc/inspect-post` also returns terms, author, parent, template and featured image.
+- `wmc/read-file` has `offset`. `wmc/run-wp-cli` finds WP-CLI in more places.
+
+### Fixed
+- `wmc/get-options`, `wmc/get-post-meta`, `wmc/get-woo-product-meta`, `wmc/get-theme-mods` and `wmc/manage-transients` showed stored API keys and passwords. They are hidden now, and a value that contains `(hidden)` is not written back.
+- Sales report and top products count orders in WooCommerce's newer order storage, and use the time zone of the site.
+- `wmc/get-woo-orders` failed on stores with refunds.
+- `wmc/get-sitemap-urls` reads the real sitemap instead of listing published posts. `wmc/exclude-from-sitemap` now works with Rank Math and with the WordPress sitemap.
+- `wmc/moderate-comment` has `trash`; an unknown status is refused instead of unapproving the comment.
+- `wmc/set-permalink-structure` refuses text that is not a permalink structure, such as "custom".
+- `wmc/get-woo-settings` has `group`. `BlogPosting` schema has its author and dates. `robots` in `wmc/set-post-seo` is checked.
+- `wmc/create-woo-refund` says that it only records the refund, `wmc/ping-search-engines` that nothing is sent, and `wmc/detect-seo-setup` names the right tools for Rank Math and Yoast.
+- `wmc/get-change` and the call log showed keys stored inside a plugin option. They are hidden now.
+- Uploads no longer claim that undo removes them; use `wmc/delete-media`.
+- After undoing a change of the category or tag base, the old category addresses work again at once.
+
+---
+
+## [3.13.0] - 2026-12-30
+
+Tested with Elementor 4.4.6 (free) on WordPress 7.2 and MySQL 8.4, including a full homepage opened and edited in Elementor's own editor. Not tested with Elementor Pro, older Elementor versions, or on a live site.
+
+### Added
+- **Elementor.** 25 tools to build, edit and restyle Elementor sites, for all widgets on the site including those of other plugins:
+  - Read: `elementor-status`, `inspect`, `get-element`, `list-widgets`, `get-widget-schema`, `find-text`, `get-kit`, `list-templates`, `export-page`
+  - Create: `elementor-build-page` (a whole page in one call), `duplicate-page`, `import-page`, `save-template`
+  - Edit: `elementor-add-elements`, `update-elements`, `move-element`, `duplicate-element`, `remove-element`, `update-page-settings`, `replace-text`, `apply-template`, `regenerate-css`
+  - Site design: `elementor-update-colors`, `update-fonts`, `update-site-settings`
+- Settings are checked before saving. Misspelled names are refused with a suggestion, "20px" and "global:primary" are understood, and settings that would not show are reported.
+- Every save is read back and rendered once. If Elementor lost something or the page fails, it is put back.
+- Pages that use widgets of a switched-off plugin are not saved, because Elementor would delete those widgets.
+- Toggle "Atomic Editor" (off by default) offers Elementor 4's own `elementor/*` tools through this connection.
+- Skill `elementor-page-building`.
+
+### Changed
+- `wmc/update-post-meta` refuses `_elementor_data` and `_elementor_page_settings`.
+
+---
+
+## [3.12.0] - 2026-12-30
+
+Tested on WordPress 7.2 with MySQL 8.4, together with Elementor 4.4.6 (free), WooCommerce, Yoast SEO and Rank Math; not tested on a live site, on multisite or with WPBakery.
+
+### Behaviour changes to check before updating a site
+- `wmc/update-post` and `wmc/update-page` refuse `content` on pages built with Elementor, Bricks or WPBakery. On Elementor and Bricks it reported success while visitors saw no change; on WPBakery it could break the layout. Title, status and date still work.
+- `wmc/clear-cache` with `all` removes only expired transients. Use `type: transients` to remove every one.
+- `wmc/write-file` refuses script files in the uploads folder.
+- The longer HTTP timeout (60 seconds) now applies to image downloads only, not to every request of the site.
+- Abilities now say whether they are read-only. WordPress's own REST route `/wp-abilities/v1/.../run` therefore expects GET for them. MCP clients are not affected.
+
+### Added
+- **Undo.** Changes to posts, pages, products, custom fields, categories, menus, settings, comments, user roles and files are recorded for 30 days and can be put back: `wmc/list-changes`, `wmc/get-change`, `wmc/undo-change` (one change, one call, or a whole session). It stops when somebody edited the item since. This covers all existing tools.
+- **Call log.** `wmc/get-activity` shows every call: tool, client, user, duration and error, including wrong parameters and failed sign-ins. Passwords and keys are hidden.
+- Not undoable: PHP code outside WordPress functions, WP-CLI, database search-replace, orders and refunds, deleted media files, plugin and theme installs, password changes, Rank Math redirects.
+- `wmc/clear-cache` also clears Elementor CSS, SiteGround, WP Fastest Cache, Autoptimize and current LiteSpeed versions.
+- Two new database tables, removed when the plugin is deleted.
+
+### Changed
+- Bundled MCP Adapter updated from 0.5.0 to 0.7.4. It suggests the right name when a tool is misspelled.
+- `WMC_Tool::module()`: a group of abilities is declared once, and its settings cards, defaults and system prompt text follow.
+
+---
+
 ## [3.11.0] - 2026-12-14
 
 ### Behaviour change

@@ -8,20 +8,38 @@ description: Find posts, pages, or products missing an SEO title, description, o
 
 # Meta Bulk Optimizer
 
-Every draft must be generated from the item's real title/content — this is a bulk write to production, so nothing goes live without an explicit review pass.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+Write every draft from the item's real content. Nothing is saved before the user has seen the list.
+
+## Pick the tools
+
+| | Rank Math | Yoast | All in One SEO, or none |
+|---|---|---|---|
+| One post | `wmc/rankmath-set-seo` | `wmc/yoast-set-post-seo` | `wmc/set-post-seo` |
+| Many posts | `wmc/rankmath-bulk-set-seo` | `wmc/bulk-update-seo`, `wmc/bulk-set-focus-keywords` | `wmc/bulk-update-seo`, `wmc/bulk-set-focus-keywords` |
+
+On Rank Math and Yoast sites the bulk tools are off until the owner enables "Bulk SEO" in the plugin settings. Ask for that; do not loop over the single tool to get around it. A handful of posts with the single tool is fine.
+
+`wmc/detect-seo-setup` shows the active plugin. With `seo_plugin` = `none` use the last column: this plugin prints the tags itself. If it names a plugin that is not in the table, no tool here can write: tell the user to edit SEO there.
+
+All in One SEO is not tested and keeps its data in a table of its own: change one post, open the page source, and go on only if the new value is there.
 
 ## Steps
 
-1. `wmc/detect-seo-setup`
-2. `wmc/posts-missing-seo` (leave `missing` out to check title, description and keyword; loop per relevant post type) — the worklist.
-3. `wmc/get-posts` (or `wmc/get-woo-products` for products) for each ID — pull title, excerpt/content, and category to draft meta from.
-4. Draft per item:
-   - SEO title: ≤60 characters, primary keyword near the front, brand suffix only if the site already uses one consistently.
-   - Meta description: 120–158 characters, includes the keyword plus a concrete reason to click, unique across the whole batch (no copy-paste duplicates).
-   - Focus keyword: derived from the page's actual topic, not guessed from the title alone.
-5. Show the complete draft list to the user for approval before writing anything.
-6. `wmc/set-post-seo` (or `wmc/bulk-update-seo` for larger batches) to apply titles/descriptions, then `wmc/bulk-set-focus-keywords` for keywords.
+1. `wmc/detect-seo-setup`.
+2. `wmc/posts-missing-seo` per `post_type`, with `limit` above the number of posts. To check one field only, send `missing`, for example `["description"]`. "Missing" means no own value; Rank Math and Yoast still show a title from their template, so descriptions come first.
+3. Read the content: `wmc/inspect-post` per item, `wmc/get-woo-product-detail` for products. `wmc/get-posts` returns blog posts only, `wmc/get-pages` pages.
+4. Draft:
+   - Title: up to 60 characters, keyword near the front, brand only if the site already does that.
+   - Description: 120–158 characters, a concrete reason to click, unique in the batch.
+   - Keyword: the topic of the page. One phrase on Yoast; on Rank Math the first of a comma separated list counts.
+5. Show the complete list and get a yes.
+6. Apply in batches of up to 100:
+   - Rank Math: `items` with `post_id`, `title`, `description`, `focus_keyword`. The first call is a dry run; send `dry_run: false` to save.
+   - `wmc/bulk-update-seo`: `items` with `post_id`, `seo_title`, `seo_description`. Keywords go separately through `wmc/bulk-set-focus-keywords` with `post_id` and `keyword`. Both save at once, there is no dry run.
+7. Read a few back. Give the user the `call_id` so the batch can be undone.
 
 ## Output format
 
-Before/after table: Post | Old Title | New Title | Old Description | New Description | Character Counts. End with an explicit confirmation prompt before step 6 runs.
+Post | Old title | New title | Old description | New description | Lengths. End with the question whether to save.

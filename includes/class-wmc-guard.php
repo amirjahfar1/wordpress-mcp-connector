@@ -8,6 +8,8 @@
  *  - object-level permission checks (this post, this user, this term)
  *  - unknown parameters are rejected instead of silently ignored
  *  - { success: false } becomes a real error
+ *  - read-only / destructive hints, so AI clients know what a call can do
+ *  - content of builder pages is not written where nobody would see it
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,6 +20,68 @@ class WMC_Tool {
 
 	public static function init() {
 		add_filter( 'wp_register_ability_args', array( self::class, 'guard' ), 10, 2 );
+		add_filter( 'wmc_settings_sections', array( self::class, 'settings_sections' ) );
+	}
+
+	/** Modules declared with module(). */
+	private static $modules = array();
+
+	/**
+	 * Declare a group of abilities once. Its settings cards, defaults and system prompt
+	 * text all come from here.
+	 *
+	 * $module: id, title, icon, prompt, active (callable, optional),
+	 * toggles: operation => array( label, desc, badge: read|write|danger, default: 1|0 ).
+	 * Register the abilities with toggle array( id, operation ); the cards list them by themselves.
+	 */
+	public static function module( array $module ) {
+		self::$modules[ $module['id'] ] = $module + array( 'icon' => '🧩', 'prompt' => '', 'active' => null );
+	}
+
+	private static function active_modules() {
+		return array_filter(
+			self::$modules,
+			function ( $module ) {
+				return ! $module['active'] || call_user_func( $module['active'] );
+			}
+		);
+	}
+
+	/** Which abilities each module toggle switches: "id.operation" => names. */
+	private static $toggle_names = array();
+
+	public static function settings_sections( $sections ) {
+		foreach ( self::active_modules() as $id => $module ) {
+			$cards = array();
+			foreach ( $module['toggles'] as $operation => $toggle ) {
+				$cards[] = array(
+					'label'   => $toggle['label'],
+					'slug'    => implode( ' · ', self::$toggle_names[ $id . '.' . $operation ] ?? array() ),
+					'desc'    => $toggle['desc'],
+					'badge'   => $toggle['badge'],
+					'key'     => array( $id, $operation ),
+					'default' => $toggle['default'] ?? 1,
+				);
+			}
+			$sections[] = array( 'id' => $id, 'title' => $module['title'], 'icon' => $module['icon'], 'abilities' => $cards );
+		}
+		return $sections;
+	}
+
+	/** System prompt text of all modules, with the names of their abilities. */
+	public static function prompt() {
+		if ( function_exists( 'wp_get_abilities' ) && did_action( 'init' ) ) {
+			wp_get_abilities(); // Core registers abilities on first use.
+		}
+		$text = '';
+		foreach ( self::active_modules() as $id => $module ) {
+			$names = array();
+			foreach ( array_keys( $module['toggles'] ) as $operation ) {
+				$names = array_merge( $names, self::$toggle_names[ $id . '.' . $operation ] ?? array() );
+			}
+			$text .= '### ' . strtoupper( $module['title'] ) . "\n" . implode( ', ', $names ) . "\n" . $module['prompt'] . "\n\n";
+		}
+		return $text;
 	}
 
 	/**
@@ -48,6 +112,9 @@ class WMC_Tool {
 
 		$execute = $args['execute'];
 		$toggle  = $args['toggle'] ?? null;
+		if ( $toggle ) {
+			self::$toggle_names[ $toggle[0] . '.' . $toggle[1] ][] = $name;
+		}
 
 		return wp_register_ability(
 			$name,
@@ -102,6 +169,9 @@ class WMC_Tool {
 	public static function guard( $args, $name ) {
 		$is_wmc      = 0 === strpos( $name, 'wmc/' );
 		$is_rankmath = 0 === strpos( $name, 'rank-math/' );
+		if ( 0 === strpos( $name, 'woocommerce/' ) ) {
+			return self::guard_woocommerce( $args, $name );
+		}
 		if ( ! $is_wmc && ! $is_rankmath ) {
 			return $args;
 		}
@@ -117,6 +187,10 @@ class WMC_Tool {
 			$args['input_schema'] = array( 'type' => 'object', 'default' => array() );
 		}
 
+		if ( $is_wmc && ! isset( $args['meta']['annotations']['readonly'] ) ) {
+			$args['meta']['annotations'] = self::annotations( $name );
+		}
+
 		$toggle = self::toggle_for( $name );
 
 		if ( isset( $args['execute_callback'] ) ) {
@@ -125,6 +199,10 @@ class WMC_Tool {
 				$original = $input;
 				if ( $toggle && ! self::enabled( $toggle[0], $toggle[1] ) ) {
 					return self::disabled( $name );
+				}
+				$refused = is_array( $input ) ? ( self::refuse_hidden_value( $name, $input ) ?? self::refuse_builder_content( $name, $input ) ) : null;
+				if ( $refused ) {
+					return $refused;
 				}
 				if ( is_array( $input ) ) {
 					$input = self::slash_input( $name, $input );
@@ -156,6 +234,68 @@ class WMC_Tool {
 		}
 
 		return $args;
+	}
+
+	/** WooCommerce's own abilities follow the store toggles when an AI client calls them; WooCommerce itself may use them freely. */
+	private static function guard_woocommerce( $args, $name ) {
+		$hints     = $args['meta']['annotations'] ?? array();
+		$operation = ! empty( $hints['readonly'] ) ? 'read' : ( preg_match( '#delete|refund#', $name ) ? 'delete' : 'write' );
+
+		// Checked with the permission: many of these run through their own class and have no execute_callback.
+		$permission                  = $args['permission_callback'] ?? '__return_false';
+		$args['permission_callback'] = function ( ...$input ) use ( $permission, $operation, $name ) {
+			if ( WMC_Log::in_mcp() && ( ! self::enabled( 'woo_manage', $operation ) || ( 'delete' !== $operation && ! self::enabled( 'woocommerce', $operation ) ) ) ) {
+				return self::disabled( $name );
+			}
+			return call_user_func_array( $permission, $input );
+		};
+		return $args;
+	}
+
+	/** Hints for abilities registered without them, from their names. */
+	private static function annotations( $name ) {
+		$short    = substr( $name, 4 );
+		$readonly = (bool) preg_match( '#^(get|list|detect|check|preview)-|^(search-media|read-file|posts-missing-seo|seo-overview-report)$#', $short );
+		return array(
+			'readonly'    => $readonly,
+			// Loses data, or can do anything. Ordinary updates are recorded and can be undone.
+			'destructive' => ! $readonly && (bool) preg_match( '#^(delete|bulk-delete|manage|install)-|^(execute-php|write-file|run-wp-cli|search-replace-db|reset-user-password|block-ip|create-woo-refund|set-permalink-structure|activate-theme|deactivate-plugin)$#', $short ),
+		);
+	}
+
+	/** Reading tools show secrets as "(hidden)". Written back, that text would replace the real key. */
+	private static function refuse_hidden_value( $name, array $input ) {
+		$writers = array( 'wmc/update-post-meta', 'wmc/update-woo-product-meta', 'wmc/update-theme-mod', 'wmc/manage-transients', 'wmc/update-option', 'wmc/update-widget-option' );
+		if ( ! in_array( $name, $writers, true ) || false === strpos( (string) wp_json_encode( $input ), WMC_Site::HIDDEN ) ) {
+			return null;
+		}
+		return self::error( 'wmc_hidden_value', 'The value contains "' . WMC_Site::HIDDEN . '", which stands for a password or key this connection does not show. Saving it would destroy the real one, so nothing was changed.', 'change only fields without a hidden part, or ask the user to make this change in wp-admin.' );
+	}
+
+	/** On builder pages the visible content lives elsewhere, so writing post_content would only look like success. */
+	private static function refuse_builder_content( $name, array $input ) {
+		if ( 'wmc/update-post-meta' === $name && defined( 'ELEMENTOR_VERSION' ) && in_array( $input['meta_key'] ?? '', array( '_elementor_data', '_elementor_page_settings' ), true ) ) {
+			return self::error( 'wmc_builder_page', 'Elementor data is not written as raw meta: one mistake takes the page down.', 'use wmc/elementor-update-elements or wmc/elementor-import-page.' );
+		}
+		if ( ! isset( $input['content'] ) || ! in_array( $name, array( 'wmc/update-post', 'wmc/update-page' ), true ) ) {
+			return null;
+		}
+		return self::builder_page_error( (int) ( $input['id'] ?? 0 ) );
+	}
+
+	/** Error when the visible content of this post is held by an active page builder, else null. */
+	public static function builder_page_error( $id ) {
+		$editor = WMC_Content::editor( $id );
+		if ( 'elementor' === $editor && defined( 'ELEMENTOR_VERSION' ) ) {
+			return self::error( 'wmc_builder_page', 'Page ' . $id . ' is built with Elementor. Writing "content" would not change what visitors see, so nothing was saved.', 'use wmc/elementor-inspect, then wmc/elementor-update-elements. Title, status and date can still be updated here without "content".' );
+		}
+		if ( 'bricks' === $editor && defined( 'BRICKS_VERSION' ) ) {
+			return self::error( 'wmc_builder_page', 'Page ' . $id . ' is built with Bricks. Writing "content" would not change what visitors see, so nothing was saved.', 'tell the user to edit this page in Bricks.' );
+		}
+		if ( 'wpbakery' === $editor && defined( 'WPB_VC_VERSION' ) ) {
+			return self::error( 'wmc_builder_page', 'Page ' . $id . ' is built with WPBakery. Replacing its whole content can break the layout, so nothing was saved.', 'use wmc/wpbakery-inspect, then wmc/wpbakery-update-element.' );
+		}
+		return null;
 	}
 
 	/**

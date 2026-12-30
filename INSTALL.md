@@ -1,174 +1,46 @@
-# WordPress MCP Connector - Installation Guide
+# Installing WordPress MCP Connector
 
-## System Requirements
+New to this? [SETUP.md](SETUP.md) explains every step, including Node.js.
 
-- **WordPress:** 6.9 or higher (requires Abilities API support)
-- **PHP:** 7.4 or higher
-- **MySQL:** 5.7 or higher
-- **SSL/HTTPS:** Recommended for API access
+## Requirements
 
-## Installation Methods
+- WordPress 6.9 or newer
+- PHP 7.4 or newer
+- HTTPS (WordPress needs it for Application Passwords)
+- An administrator account
 
-### Method 1: Direct Upload (Recommended)
+## Install
 
-1. **Download the Plugin**
-   ```bash
-   cd /path/to/wp-content/plugins
-   git clone https://github.com/amirjahfar1/wordpress-mcp-connector.git
-   ```
+1. Download **wordpress-mcp-connector.zip** from the [latest release](https://github.com/amirjahfar1/wordpress-mcp-connector/releases/latest). Do not use "Source code" or a ZIP of the main branch.
+2. **Plugins > Add New > Upload Plugin**, choose the ZIP, **Install Now**, **Activate**.
 
-2. **Activate in WordPress Admin**
-   - Go to WordPress Admin Dashboard
-   - Navigate to **Plugins** → **Installed Plugins**
-   - Find "WordPress MCP Connector"
-   - Click **Activate**
+By FTP: unpack the ZIP and upload the folder `wordpress-mcp-connector` to `/wp-content/plugins/`, then activate it.
 
-### Method 2: Manual Upload
+## Connect
 
-1. **Download ZIP File**
-   - Download from GitHub: https://github.com/amirjahfar1/wordpress-mcp-connector/archive/refs/heads/main.zip
+1. Open **MCP Connector** in wp-admin.
+2. Choose an administrator, click **Generate** and copy the JSON.
+3. Add it to your AI client ([how](SETUP.md#step-4--add-the-config-to-claude)) and restart the client.
 
-2. **Upload via FTP**
-   ```
-   /wp-content/plugins/wordpress-mcp-connector/
-   ```
+The connection uses a WordPress Application Password. Remove it under **Users > Profile > Application Passwords** to disconnect.
 
-3. **Activate in WordPress Admin**
+## Choose what the AI may do
 
-### Method 3: Composer (For Development)
+The same page turns tools on and off. Risky ones, such as running PHP or installing plugins, are off until you enable them.
 
-```bash
-composer require amirjahfar/wordpress-mcp-connector
-```
+## Check that it works
 
-## Post-Installation
+Ask the AI: "List the last 5 posts on my site."
 
-### 1. Verify Installation
-Visit this URL in your browser (replace with your domain):
-```
-https://yoursite.com/wp-json/wp-abilities/v1/abilities
-```
+- **No tools:** restart the AI client and check that the plugin is active.
+- **401:** generate a new password; the user name must match exactly.
+- **A tool is disabled:** enable it on the MCP Connector page.
+- **Plugin does not activate:** update WordPress or PHP.
 
-You should see a JSON response with all registered abilities.
+## Update
 
-### 2. Configure Settings
-1. Go to **WordPress Admin Dashboard**
-2. Click **MCP Connector** in the left sidebar
-3. Review the feature toggles:
-   - ⚙️ Settings Management
-   - 📋 Menus Management
-   - 🎨 Widgets Management
-   - 🎭 Themes Management
-4. Enable/disable features as needed
-5. Click **Save Changes**
+New releases appear on the **Plugins** screen, and automatic updates are on by default. From 3.9.0 or older, see [Updating](README.md#updating).
 
-### 3. Get API Credentials
-1. In WordPress Admin, go to **MCP Connector**
-2. Note the JWT tokens in `.claude/settings.local.json`
-3. Use these tokens for API authentication
+## Remove
 
-## Troubleshooting
-
-### Plugin Not Showing in Admin?
-
-**Check WordPress version:**
-```php
-echo get_bloginfo('version');
-```
-Must be 6.9 or higher.
-
-**Check PHP version:**
-```php
-phpversion();
-```
-Must be 7.4 or higher.
-
-### Abilities Not Showing?
-
-1. Clear WordPress cache
-```php
-wp_cache_flush();
-```
-
-2. Verify Abilities API is available
-```
-curl https://yoursite.com/wp-json/wp-abilities/v1/abilities
-```
-
-3. Check plugin is activated
-```
-wp plugin list
-```
-
-### Permission Denied Errors?
-
-1. Verify you have `manage_options` capability
-2. Check user role is Administrator
-3. Verify JWT token is valid (if using token auth)
-
-## Updating the Plugin
-
-From 3.10.0 on, new releases appear on the **Plugins** screen as **Update now**. To move from an older version, follow [Updating in the README](README.md#updating).
-
-## Uninstallation
-
-### Remove Plugin
-1. Go to **WordPress Admin** → **Plugins**
-2. Find "WordPress MCP Connector"
-3. Click **Deactivate**
-4. Click **Delete**
-
-### Clean Database
-When deleting, the plugin will automatically remove:
-- Settings stored in `wp_options`
-- Registered abilities
-- All configuration data
-
-No data loss will occur.
-
-## Security Recommendations
-
-1. **HTTPS Only**
-   - All API calls should use HTTPS
-   - Set `WP_HOME` and `WP_SITEURL` to https://
-
-2. **JWT Tokens**
-   - Store tokens securely
-   - Rotate tokens regularly
-   - Never share tokens publicly
-
-3. **User Permissions**
-   - Only grant `manage_options` to trusted users
-   - Use role-based access control
-   - Monitor admin user activity
-
-4. **Firewall Rules**
-   - Restrict API access by IP if possible
-   - Block suspicious requests
-   - Monitor failed authentication attempts
-
-## Support & Documentation
-
-- **Documentation:** See [README.md](README.md)
-- **Quick Start:** See [QUICK_START.md](QUICK_START.md)
-- **Changelog:** See [CHANGELOG_v2.md](CHANGELOG_v2.md)
-- **GitHub Issues:** https://github.com/amirjahfar1/wordpress-mcp-connector/issues
-
-## Getting Help
-
-If you encounter issues:
-
-1. Check [QUICK_START.md](QUICK_START.md) for common solutions
-2. Review [README.md](README.md) for feature documentation
-3. Check GitHub issues for similar problems
-4. Enable WordPress debug logging:
-   ```php
-   define('WP_DEBUG', true);
-   define('WP_DEBUG_LOG', true);
-   ```
-
----
-
-**Version:** 2.0.0  
-**Last Updated:** May 2026  
-**License:** GPL-2.0-or-later
+Deactivate and delete the plugin under **Plugins**. This removes the activity log and the undo history. Your tool settings, redirects made with the plugin and SEO data stay in the database. Backups stay in `wp-content/uploads/wmc-backups/`; delete that folder yourself, because it holds a copy of your database.

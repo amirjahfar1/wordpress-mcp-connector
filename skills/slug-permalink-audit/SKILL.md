@@ -7,18 +7,24 @@ description: Audit permalink structure and individual post/page/category slugs f
 
 # Slug & Permalink Audit
 
-Changing a live slug breaks any existing links pointing at it — always pair a slug change with a redirect.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+Changing a live URL breaks links to it. Leave pages that already rank alone unless the slug is really bad, and pair every change with a redirect.
 
 ## Steps
 
-1. `wmc/get-permalink-structure` — confirm the site uses a descriptive, postname-based structure rather than plain query IDs or pure dates.
-2. Loop `wmc/get-posts` / `wmc/get-woo-products`, then `wmc/get-post-slug` / `wmc/get-category-slug` per item.
-3. Flag slugs that are: numeric/auto-generated, over ~75 characters, stop-word-heavy ("the-a-of-and"), or keyword-stuffed (the same word repeated 3+ times).
-4. For each flagged slug, propose a short, descriptive replacement built from the item's actual title — never invent unrelated wording.
-5. `wmc/check-slug-availability` before changing anything, to avoid collisions.
-6. `wmc/set-post-slug` / `wmc/set-category-slug` to apply — confirm with the user first, and chain into the `broken-link-redirect-fixer` skill to add a 301 old → new for every changed slug.
-7. `wmc/flush-rewrite-rules` after structural permalink changes.
+1. `wmc/get-permalink-structure`. Post-name based is best for most sites.
+2. Collect slugs from the `url` values of `wmc/get-posts`, `wmc/get-pages` and `wmc/get-woo-products` (go through all pages with `page`). For terms take the IDs from `wmc/get-categories`, `wmc/get-tags` or `wmc/get-woo-product-categories`, then `wmc/get-category-slug` with `term_id` and `taxonomy` (`category`, `post_tag`, `product_cat`, `product_tag`).
+3. Flag slugs that are numeric or automatic, over about 75 characters, or repeat a word.
+4. Propose a short slug from the real title. `wmc/check-slug-availability` with `slug`, the right `post_type` and `exclude_id`.
+5. Show old and new URLs and get a yes.
+6. `wmc/set-post-slug` or `wmc/set-category-slug` (always send `taxonomy`; the default is `category`). Use the `new_slug` from the answer: WordPress may add a number.
+7. Redirect every old path: `wmc/rankmath-set-redirect` on Rank Math, otherwise `wmc/manage-redirects` with `action=add`, `from` and `to`. A changed parent page or category changes the URLs below it too.
+
+## Changing the whole structure
+
+`wmc/set-permalink-structure` changes every post URL. Only on a clear request, after showing before and after URLs. Send `plain`, `day`, `month`, `numeric`, `postname` or a real pattern such as `/%category%/%postname%/`; never the word `custom`. It refreshes the rewrite rules itself; `wmc/flush-rewrite-rules` is only for pages that suddenly give 404. Category and product bases: see the `seo-settings` skill.
 
 ## Output format
 
-Table: Current Slug | Issue | Proposed Slug | Availability Check. Note which rows need a paired redirect.
+Current slug | Issue | New slug | Free? | Redirect needed.

@@ -217,7 +217,7 @@ class WMC_WooCommerce_Extended {
 
 		self::register( 'wmc/get-woo-product-meta', array(
 			'label'       => 'Get WooCommerce Product Meta',
-			'description' => 'Get custom meta fields of a product (ACF, custom fields, etc.)',
+			'description' => 'Get custom meta fields of a product (ACF, custom fields, etc.). Passwords and API keys are shown as (hidden).',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -260,7 +260,7 @@ class WMC_WooCommerce_Extended {
 					'name'              => array( 'type' => 'string' ),
 					'description'       => array( 'type' => 'string' ),
 					'short_description' => array( 'type' => 'string' ),
-					'status'            => array( 'type' => 'string', 'default' => 'publish' ),
+					'status'            => array( 'type' => 'string', 'enum' => array( 'draft', 'publish', 'pending', 'private' ), 'default' => 'draft', 'description' => 'New products are drafts. Send publish only when the user wants it live now.' ),
 					'sku'               => array( 'type' => 'string' ),
 					'category_ids'      => array( 'type' => 'array', 'items' => array( 'type' => 'integer' ) ),
 					'attributes'        => array(
@@ -459,7 +459,7 @@ class WMC_WooCommerce_Extended {
 
 		self::register( 'wmc/create-woo-refund', array(
 			'label'       => 'Create WooCommerce Refund',
-			'description' => 'Refund an order partially or fully',
+			'description' => 'Record a refund on an order, partial or full. This does NOT send money back to the customer: the shop owner does that in WooCommerce or at the payment provider. Get a clear yes first; it cannot be undone.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -823,7 +823,7 @@ class WMC_WooCommerce_Extended {
 
 		self::register( 'wmc/get-woo-sales-report', array(
 			'label'       => 'Get WooCommerce Sales Report',
-			'description' => 'Get sales data — total revenue, orders count, average order value by date range',
+			'description' => 'Get sales data: total revenue, orders count, average order value by date range. Counts completed and processing orders; partial refunds are not subtracted.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -840,7 +840,7 @@ class WMC_WooCommerce_Extended {
 
 		self::register( 'wmc/get-woo-top-products', array(
 			'label'       => 'Get Top Selling Products',
-			'description' => 'Get best-selling products by sales count or revenue',
+			'description' => 'Get best-selling products by quantity sold, with their revenue',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -911,8 +911,15 @@ class WMC_WooCommerce_Extended {
 
 		self::register( 'wmc/get-woo-settings', array(
 			'label'       => 'Get WooCommerce Settings',
-			'description' => 'Read WooCommerce settings: currency, tax, checkout, account, email options',
+			'description' => 'Read one group of WooCommerce settings: general (address, currency), products, tax, shipping, checkout, account or email',
 			'category'    => 'wp-content-manager',
+			'input_schema' => array(
+				'type'       => 'object',
+				'default'    => array(),
+				'properties' => array(
+					'group' => array( 'type' => 'string', 'enum' => array( 'general', 'products', 'tax', 'shipping', 'checkout', 'account', 'email' ), 'default' => 'general' ),
+				),
+			),
 			'output_schema'       => array( 'type' => 'object' ),
 			'execute_callback'    => array( self::class, 'get_woo_settings' ),
 			'permission_callback' => fn() => self::perm(),
@@ -1113,14 +1120,14 @@ class WMC_WooCommerce_Extended {
 		if ( ! get_post( $id ) ) return array( 'success' => false, 'message' => 'Product not found' );
 		if ( ! empty( $input['meta_key'] ) ) {
 			$value = get_post_meta( $id, sanitize_key( $input['meta_key'] ), true );
-			return array( 'success' => true, 'meta_key' => $input['meta_key'], 'meta_value' => $value );
+			return array( 'success' => true, 'meta_key' => $input['meta_key'], 'meta_value' => WMC_Site::mask( array( $input['meta_key'] => $value ) )[ $input['meta_key'] ] );
 		}
 		$all = get_post_meta( $id );
 		$clean = array();
 		foreach ( $all as $key => $values ) {
 			$clean[ $key ] = count( $values ) === 1 ? $values[0] : $values;
 		}
-		return array( 'success' => true, 'meta' => $clean );
+		return array( 'success' => true, 'meta' => WMC_Site::mask( $clean ) );
 	}
 
 	public static function update_product_meta( $input ) {
@@ -1134,7 +1141,7 @@ class WMC_WooCommerce_Extended {
 
 		$product = new WC_Product_Variable();
 		$product->set_name( sanitize_text_field( $input['name'] ) );
-		$product->set_status( $input['status'] ?? 'publish' );
+		$product->set_status( $input['status'] ?? 'draft' );
 		if ( isset( $input['description'] ) )       $product->set_description( wp_kses_post( $input['description'] ) );
 		if ( isset( $input['short_description'] ) ) $product->set_short_description( wp_kses_post( $input['short_description'] ) );
 		if ( isset( $input['sku'] ) )               $product->set_sku( sanitize_text_field( $input['sku'] ) );
@@ -1404,7 +1411,7 @@ class WMC_WooCommerce_Extended {
 			'reason'   => sanitize_text_field( $input['reason'] ?? '' ),
 		) );
 		if ( is_wp_error( $refund ) ) return array( 'success' => false, 'message' => $refund->get_error_message() );
-		return array( 'success' => true, 'refund_id' => $refund->get_id(), 'amount' => $refund->get_amount(), 'message' => 'Refund created' );
+		return array( 'success' => true, 'refund_id' => $refund->get_id(), 'amount' => $refund->get_amount(), 'money_returned' => false, 'message' => 'Refund recorded in WooCommerce. No money was sent: the shop owner must return it at the payment provider' . ( $order->get_payment_method_title() ? ' (' . $order->get_payment_method_title() . ')' : '' ) . '.' );
 	}
 
 	public static function get_order_notes( $input ) {
@@ -1702,6 +1709,34 @@ class WMC_WooCommerce_Extended {
 
 	// ---- REPORTS ----
 
+	/** SQL for paid orders in a period, wherever WooCommerce keeps orders. Dates are in the site's time zone. */
+	private static function paid_orders_sql( $from, $to ) {
+		global $wpdb;
+		$hpos = class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+		$sql  = $hpos
+			? "SELECT o.id AS id, o.total_amount AS total FROM {$wpdb->prefix}wc_orders o WHERE o.type = 'shop_order' AND o.status IN ('wc-completed','wc-processing')"
+			: "SELECT p.ID AS id, pm.meta_value AS total FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_order_total' WHERE p.post_type = 'shop_order' AND p.post_status IN ('wc-completed','wc-processing')";
+		$date = $hpos ? 'o.date_created_gmt' : 'p.post_date_gmt';
+		if ( $from ) {
+			$sql .= $wpdb->prepare( " AND $date >= %s", get_gmt_from_date( $from . ' 00:00:00' ) );
+		}
+		if ( $to ) {
+			$sql .= $wpdb->prepare( " AND $date < %s", get_gmt_from_date( gmdate( 'Y-m-d', strtotime( $to . ' UTC' ) + DAY_IN_SECONDS ) . ' 00:00:00' ) );
+		}
+		return $sql;
+	}
+
+	/** Error when a date is not a real YYYY-MM-DD date, else null. */
+	private static function bad_date( ...$dates ) {
+		foreach ( $dates as $date ) {
+			$parts = explode( '-', (string) $date );
+			if ( $date && ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ) ) {
+				return array( 'success' => false, 'message' => '"' . $date . '" is not a date. Use YYYY-MM-DD.' );
+			}
+		}
+		return null;
+	}
+
 	public static function get_sales_report( $input ) {
 		if ( $err = self::woo_check() ) return $err;
 		global $wpdb;
@@ -1711,26 +1746,18 @@ class WMC_WooCommerce_Extended {
 			$now = current_time( 'Y-m-d' );
 			switch ( $period ) {
 				case 'today': $date_from = $now; $date_to = $now; break;
-				case 'week':  $date_from = date( 'Y-m-d', strtotime( 'monday this week' ) ); $date_to = $now; break;
-				case 'month': $date_from = date( 'Y-m-01' ); $date_to = $now; break;
-				case 'year':  $date_from = date( 'Y-01-01' ); $date_to = $now; break;
+				case 'week':  $date_from = current_datetime()->modify( 'monday this week' )->format( 'Y-m-d' ); $date_to = $now; break;
+				case 'month': $date_from = current_time( 'Y-m-01' ); $date_to = $now; break;
+				case 'year':  $date_from = current_time( 'Y-01-01' ); $date_to = $now; break;
 				default:      $date_from = $now; $date_to = $now;
 			}
 		} else {
-			$date_from = sanitize_text_field( $input['date_from'] ?? date( 'Y-m-01' ) );
+			$date_from = sanitize_text_field( $input['date_from'] ?? current_time( 'Y-m-01' ) );
 			$date_to   = sanitize_text_field( $input['date_to'] ?? current_time( 'Y-m-d' ) );
 		}
 
-		$results = $wpdb->get_row( $wpdb->prepare(
-			"SELECT COUNT(DISTINCT p.ID) as order_count,
-			        SUM(pm.meta_value) as total_revenue
-			 FROM {$wpdb->posts} p
-			 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_order_total'
-			 WHERE p.post_type = 'shop_order'
-			   AND p.post_status IN ('wc-completed','wc-processing')
-			   AND DATE(p.post_date) BETWEEN %s AND %s",
-			$date_from, $date_to
-		) );
+		if ( $err = self::bad_date( $date_from, $date_to ) ) return $err;
+		$results = $wpdb->get_row( 'SELECT COUNT(*) AS order_count, SUM(orders.total) AS total_revenue FROM (' . self::paid_orders_sql( $date_from, $date_to ) . ') orders' ); // phpcs:ignore WordPress.DB.PreparedSQL
 
 		$revenue      = floatval( $results->total_revenue ?? 0 );
 		$order_count  = intval( $results->order_count ?? 0 );
@@ -1747,13 +1774,13 @@ class WMC_WooCommerce_Extended {
 	public static function get_top_products( $input ) {
 		if ( $err = self::woo_check() ) return $err;
 		global $wpdb;
-		$limit = (int) ( $input['limit'] ?? 10 );
-		$where = '';
-		if ( ! empty( $input['date_from'] ) && ! empty( $input['date_to'] ) ) {
-			$where = $wpdb->prepare( " AND DATE(p.post_date) BETWEEN %s AND %s", $input['date_from'], $input['date_to'] );
-		}
-		$results = $wpdb->get_results( $wpdb->prepare(
-			"SELECT oi.order_item_name as product_name,
+		$limit = max( 1, (int) ( $input['limit'] ?? 10 ) );
+		$from  = $input['date_from'] ?? '';
+		$to    = $input['date_to'] ?? '';
+		if ( $err = self::bad_date( $from, $to ) ) return $err;
+		$orders  = self::paid_orders_sql( $from, $to );
+		$results = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQL
+			"SELECT MAX(oi.order_item_name) as product_name,
 			        oim.meta_value as product_id,
 			        SUM(oim2.meta_value) as qty_sold,
 			        SUM(oim3.meta_value) as revenue
@@ -1761,8 +1788,7 @@ class WMC_WooCommerce_Extended {
 			 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta oim  ON oi.order_item_id = oim.order_item_id AND oim.meta_key  = '_product_id'
 			 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta oim2 ON oi.order_item_id = oim2.order_item_id AND oim2.meta_key = '_qty'
 			 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta oim3 ON oi.order_item_id = oim3.order_item_id AND oim3.meta_key = '_line_total'
-			 INNER JOIN {$wpdb->posts} p ON oi.order_id = p.ID
-			 WHERE p.post_status IN ('wc-completed','wc-processing') $where
+			 INNER JOIN ($orders) orders ON oi.order_id = orders.id
 			 GROUP BY oim.meta_value
 			 ORDER BY qty_sold DESC
 			 LIMIT %d",

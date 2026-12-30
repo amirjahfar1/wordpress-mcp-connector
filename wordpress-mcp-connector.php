@@ -2,8 +2,8 @@
 /**
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
- * Description: Exposes WordPress, WooCommerce, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.11.0
+ * Description: Exposes WordPress, WooCommerce, Elementor, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, activity log, undo, permalink/slug management, and product importing from other WooCommerce stores.
+ * Version: 3.14.0
  * Requires PHP: 7.4
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.11.0' );
+define( 'WMC_VERSION', '3.14.0' );
 
 /**
  * Load the abilities and settings files
@@ -27,35 +27,58 @@ define( 'WMC_VERSION', '3.11.0' );
 require_once WMC_PLUGIN_DIR . 'includes/updater.php';
 require_once WMC_PLUGIN_DIR . 'includes/settings.php';
 require_once WMC_PLUGIN_DIR . 'includes/class-wmc-guard.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-site.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-history.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-log.php';
 WMC_Tool::init(); // must run before any ability is registered.
+WMC_History::init();
+WMC_Log::init();
 require_once WMC_PLUGIN_DIR . 'includes/abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/woocommerce-extended.php';
 require_once WMC_PLUGIN_DIR . 'includes/advanced-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/import-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/seo-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-seo-output.php';
 require_once WMC_PLUGIN_DIR . 'includes/content-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/rankmath-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/yoast-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/seo-settings-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wpbakery-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/activity-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/elementor-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-content-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-terms-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-menus-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-settings-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-media-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-files-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-database-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-cli-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-performance-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-security-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-search-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/wp-rest-abilities.php';
 
 /**
  * Load bundled MCP Adapter (so no separate plugin needed)
  */
 if ( ! class_exists( 'WP\MCP\Core\McpAdapter' ) ) {
-	require_once WMC_PLUGIN_DIR . 'vendor/autoload.php';
-
+	// Prepended, so the adapter always gets the schema version it was written for.
 	spl_autoload_register( function( $class ) {
-		$prefix = 'WP\\MCP\\';
-		if ( strpos( $class, $prefix ) !== 0 ) {
-			return;
+		$folders = array(
+			'WP\\McpSchema\\' => 'mcp-adapter-lib/php-mcp-schema/src/',
+			'WP\\MCP\\'       => 'mcp-adapter-lib/',
+		);
+		foreach ( $folders as $prefix => $folder ) {
+			if ( 0 === strpos( $class, $prefix ) ) {
+				$file = WMC_PLUGIN_DIR . $folder . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+				if ( file_exists( $file ) ) {
+					require_once $file;
+				}
+				return;
+			}
 		}
-		$relative = str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) );
-		$file = WMC_PLUGIN_DIR . 'mcp-adapter-lib/' . $relative . '.php';
-		if ( file_exists( $file ) ) {
-			require_once $file;
-		}
-	}, true, true ); // Prepend: vendor/composer maps WP\MCP\ to paths that do not exist here.
+	}, true, true );
 }
 
 add_action( 'plugins_loaded', function() {
@@ -240,43 +263,45 @@ function wmc_detect_active_seo_plugin(): string {
 		return 'Rank Math (v' . RANK_MATH_VERSION . '). Posts, pages, products: wmc/rankmath-set-seo. Categories and tags: wmc/rankmath-set-term-seo. Site settings and verification codes: wmc/seo-*.';
 	}
 	if ( defined( 'AIOSEO_VERSION' ) ) {
-		return 'All in One SEO (v' . AIOSEO_VERSION . ') — post/page/product meta: use _aioseo_title / _aioseo_description via wmc/set-post-seo; term/category meta: same keys via wmc/set-term-seo.';
+		return 'All in One SEO (v' . AIOSEO_VERSION . '). Not tested with this plugin. Use wmc/get-post-seo and wmc/set-post-seo (seo_title, seo_description), for categories and tags wmc/set-term-seo. Change one post first and check the page source: if the new value is not there, stop and tell the user to edit SEO in All in One SEO.';
 	}
-	if ( class_exists( 'The_SEO_Framework' ) ) {
-		return 'The SEO Framework — use wmc/set-post-seo for posts/pages/products; term meta via wmc/set-term-seo.';
+	if ( $other = WMC_SEO_Output::other_plugin() ) {
+		return $other . '. No tool here writes its fields: tell the user to edit SEO in that plugin.';
 	}
-	return 'No known SEO plugin detected. Call wmc/detect-seo-setup for confirmation before any SEO operation.';
+	return 'None. This plugin puts the tags on the page itself: title, description, robots, canonical, Open Graph and X card of posts and pages, title and description of categories and tags. Use the general SEO tools below. The focus keyword is only stored. For breadcrumbs, verification codes or URL bases the user needs Rank Math or Yoast SEO.';
 }
 
 function wmc_get_system_prompt(): string {
 	$site_name  = get_bloginfo( 'name' );
 	$site_url   = get_home_url();
 	$seo_status = wmc_detect_active_seo_plugin();
+	$modules    = WMC_Tool::prompt(); // Groups declared with WMC_Tool::module().
 
 	return <<<PROMPT
 You are connected to "{$site_name}" ({$site_url}) via the WordPress MCP Connector plugin.
 
 ## Read This First
 - wmc/* and rank-math/* are ability names, not tools. Run them with mcp-adapter-execute-ability. Before the first call of an ability, call mcp-adapter-get-ability-info for its exact parameter names. Unknown parameters are rejected.
-- Before editing any post, page or product call wmc/inspect-post. It says where the content lives and which tool to use.
+- Before editing any post, page or product call wmc/inspect-post with post_id or url. It says where the content lives and which tool to use (edit_with, seo).
+- Elementor pages: use the wmc/elementor-* tools. Never write _elementor_data yourself.
 - WPBakery pages: use wmc/wpbakery-inspect, then wmc/wpbakery-update-element. Never send the whole content.
 - SEO with Rank Math: read with rank-math/get-post-seo-meta, write with wmc/rankmath-set-seo, rankmath-set-term-seo, rankmath-set-schema, rankmath-set-redirect. Send only the fields you want to change.
 - SEO with Yoast: read with wmc/yoast-get-post-seo / yoast-get-term-seo, write with wmc/yoast-set-post-seo / yoast-set-term-seo.
 - "Save this Search Console / Bing / Pinterest code": wmc/seo-set-verification-code (works with Yoast and Rank Math).
 - Site-wide SEO settings (breadcrumbs, category/product URL bases, link rules, attachments): wmc/seo-get-settings, then wmc/seo-update-settings with dry_run. If URLs would change, show the user the before/after URLs, and only after a clear yes send confirm_url_change=true. Never add it on your own.
 - Report "unsupported" keys to the user with their reason; do not work around them with wmc/update-option.
-- A disabled tool stays disabled. Ask the site owner; do not work around it.
+- A disabled tool stays disabled. Ask the site owner; do not work around it, also not with abilities of other plugins (woocommerce/*, elementor/*, core/*).
+- Developer tools (execute-php, run-wp-cli, search-replace-db, read-file, write-file, list-files, file edit and quarantine, database tables, WP-CLI jobs, rest-write, install and delete of plugins and themes), WPBakery remove, bulk SEO and rank-math/set-* are off until the owner enables them.
+- After a mistake, or when the user says "undo that": wmc/list-changes, then wmc/undo-change. Before a change that cannot be undone, say so and get a yes.
 
 ## Active SEO Plugin (detected at connect time)
 {$seo_status}
 
-## How This Works
-This plugin exposes all WordPress and WooCommerce management as MCP tools. Every task — creating posts, managing products, updating SEO, running backups, installing plugins — is done by calling the right tool. You do NOT need REST API credentials or direct database access. Just call the appropriate tool.
-
-## Core Tools (always available)
-- mcp-adapter/discover-abilities — List every available ability with name and description
-- mcp-adapter/get-ability-info   — Get full details (parameters, description) for any ability
-- mcp-adapter/execute-ability    — Execute any registered ability by name with parameters
+## Core Tools
+- mcp-adapter-discover-abilities — list every ability on this site
+- mcp-adapter-get-ability-info — parameters of one ability
+- mcp-adapter-execute-ability — run an ability by name with its parameters
+Abilities of WooCommerce, Elementor, WPBakery, Rank Math and Yoast exist only while that plugin is active.
 
 ## Available Ability Groups
 
@@ -284,20 +309,24 @@ This plugin exposes all WordPress and WooCommerce management as MCP tools. Every
 wmc/get-posts, wmc/create-post, wmc/update-post, wmc/delete-post
 wmc/get-pages, wmc/create-page, wmc/update-page, wmc/delete-page
 wmc/get-post-meta, wmc/update-post-meta
+To find a post, or for any other post type, use wmc/query-posts. "content" replaces the whole text: for a small change use wmc/patch-post-content. New posts are drafts unless you send status. Delete skips the trash: prefer wmc/trash-post.
 
 ### CATEGORIES & TAGS
 wmc/get-categories, wmc/create-category, wmc/update-category, wmc/delete-category
 wmc/get-tags, wmc/create-tag, wmc/update-tag, wmc/delete-tag
+Blog categories and tags only. For product categories and custom taxonomies use wmc/get-terms and wmc/save-term.
 
 ### MEDIA
 wmc/get-media, wmc/create-media, wmc/update-media, wmc/delete-media
 wmc/get-media-details, wmc/get-media-without-alt, wmc/search-media
 wmc/bulk-update-media, wmc/bulk-delete-media, wmc/compress-images
+create-media needs url, or data (base64) with filename. compress-images only rebuilds thumbnails; it does not make files smaller. Deleted files cannot be undone.
 
 ### USERS & SECURITY
 wmc/get-users, wmc/create-user, wmc/update-user, wmc/delete-user
 wmc/get-roles, wmc/assign-role, wmc/manage-user-sessions, wmc/reset-user-password
 wmc/get-login-attempts, wmc/block-ip
+delete-user: always send reassign_to, or the user's posts are deleted too.
 
 ### WOOCOMMERCE — PRODUCTS
 wmc/get-woo-products, wmc/create-woo-product, wmc/update-woo-product, wmc/delete-woo-product
@@ -307,12 +336,15 @@ wmc/get-woo-product-categories, wmc/create-woo-product-category, wmc/update-woo-
 wmc/get-woo-product-tags, wmc/create-woo-product-tag, wmc/delete-woo-product-tag
 wmc/get-woo-product-meta, wmc/update-woo-product-meta
 wmc/assign-woo-product-categories (use append:true when user says "add category" or "also assign" — keeps existing; omit append or use false when user says "set categories" or "replace" — overwrites all), wmc/get-woo-low-stock
+New products are drafts. Send status "publish" only when the user wants them live.
+Prefer these to WooCommerce's own woocommerce/* abilities; use those only for what is missing here (attributes, payment gateways, order emails). They follow the same store switches.
 
 ### WOOCOMMERCE — ORDERS & CUSTOMERS
 wmc/get-woo-orders, wmc/create-woo-order, wmc/get-woo-order-detail
 wmc/update-woo-order-status, wmc/delete-woo-order, wmc/create-woo-refund
 wmc/add-woo-order-note, wmc/get-woo-order-notes
 wmc/get-woo-customers, wmc/get-woo-customer-detail, wmc/update-woo-customer, wmc/get-woo-customer-orders
+Order changes cannot be undone and can email the customer: get a yes first. create-woo-refund only records a refund; it does not send money back.
 
 ### WOOCOMMERCE — COUPONS, REVIEWS, SHIPPING, TAX
 wmc/get-woo-coupons, wmc/create-woo-coupon, wmc/update-woo-coupon, wmc/delete-woo-coupon, wmc/get-woo-coupon-usage
@@ -321,22 +353,25 @@ wmc/get-woo-shipping-zones, wmc/create-woo-shipping-zone, wmc/add-woo-shipping-m
 wmc/get-woo-tax-rates, wmc/create-woo-tax-rate, wmc/delete-woo-tax-rate
 wmc/get-woo-settings, wmc/update-woo-setting
 wmc/get-woo-sales-report, wmc/get-woo-top-products
+The reports count completed and processing orders and do not subtract partial refunds. get-woo-settings takes group.
 
-### SEO (Yoast / Rank Math / AIOSEO — auto-detected)
-wmc/detect-seo-setup                        — ⚠️ ALWAYS call this first before any SEO operation. Returns active plugin, version, correct meta keys, and recommended ability per content type (post/page/product/term). Prevents trial-and-error.
-wmc/get-post-seo, wmc/set-post-seo          — Read/write SEO for posts, pages, products
-wmc/get-term-seo, wmc/set-term-seo          — Read/write SEO for categories, tags, product_cat, product_tag
-wmc/set-open-graph, wmc/set-twitter-card    — Social meta (OG + Twitter/X Card)
-wmc/add-schema-markup, wmc/get-schema-markup — JSON-LD schema (Article, Product, FAQ, HowTo, etc.)
-wmc/set-canonical-url, wmc/set-post-robots  — Canonical URL and noindex/nofollow
-wmc/set-focus-keyword, wmc/bulk-set-focus-keywords
-wmc/bulk-set-robots, wmc/bulk-update-seo
-wmc/get-seo-audit                           — SEO health score for a post
-wmc/seo-overview-report, wmc/posts-missing-seo
-wmc/get-sitemap-urls, wmc/ping-search-engines, wmc/exclude-from-sitemap
-wmc/manage-robots-txt                       — Read/write robots.txt file
-wmc/manage-redirects                        — 301/302 redirects (add, list, delete)
-wmc/get-broken-links, wmc/get-404-logs
+### SEO — REPORTS (any site, read only)
+wmc/detect-seo-setup — which SEO plugin is active and which tools write its fields
+wmc/seo-overview-report, wmc/posts-missing-seo, wmc/get-seo-audit
+wmc/get-broken-links — internal links that lead nowhere, in posts, Elementor pages and menus. Continue with offset; it does not check links to other sites
+wmc/get-404-logs — one row per real 404 hit
+wmc/get-sitemap-urls — what the real sitemap contains, with post_type to filter
+
+### SEO — GENERAL TOOLS (only where neither Rank Math nor Yoast is active, unless noted)
+wmc/get-post-seo, wmc/set-post-seo, wmc/get-term-seo, wmc/set-term-seo
+wmc/set-open-graph, wmc/set-twitter-card, wmc/set-canonical-url, wmc/set-post-robots, wmc/set-focus-keyword
+wmc/bulk-update-seo, wmc/bulk-set-focus-keywords, wmc/bulk-set-robots — also the bulk tools for Yoast
+wmc/add-schema-markup, wmc/get-schema-markup — JSON-LD block of this plugin; also on Yoast sites for FAQ and other types. Not on Rank Math sites
+wmc/manage-redirects — 301/302 list of this plugin (action list, add, delete; from is a path). Also on Yoast sites. Not on Rank Math sites
+wmc/manage-robots-txt — action read or write; write replaces the whole file
+wmc/exclude-from-sitemap — also on Rank Math sites; refused with Yoast. It does not hide the page from Google: that is noindex
+wmc/ping-search-engines — sends nothing: Google and Bing closed this service. Submit the sitemap in Search Console
+wmc/get-post-seo-meta, wmc/update-post-seo-meta, wmc/get-page-seo-meta, wmc/update-page-seo-meta — older duplicates; use the tools above
 
 ### THEMES, PLUGINS & SETTINGS
 wmc/get-themes, wmc/activate-theme, wmc/get-theme-mods, wmc/update-theme-mod
@@ -344,6 +379,7 @@ wmc/get-plugins, wmc/activate-plugin, wmc/deactivate-plugin, wmc/install-plugin,
 wmc/install-theme, wmc/get-options, wmc/update-option
 wmc/get-menus, wmc/create-menu, wmc/delete-menu
 wmc/get-sidebars, wmc/update-widget-option
+get-options and update-option know only a few basic settings: prefer wmc/get-settings and wmc/update-settings. get-sidebars lists areas, not widgets. Never deactivate WordPress MCP Connector: the connection would be lost.
 
 ### PERMALINKS & SLUGS
 wmc/get-permalink-structure, wmc/set-permalink-structure, wmc/flush-rewrite-rules
@@ -354,11 +390,11 @@ wmc/get-category-slug, wmc/set-category-slug
 wmc/get-server-info, wmc/get-site-health, wmc/get-cron-jobs
 wmc/get-error-logs, wmc/clear-cache
 wmc/read-file, wmc/write-file, wmc/list-files
-wmc/execute-php                             — Run custom PHP (use carefully)
-wmc/search-replace-db                       — Find & replace in database (handles serialized data)
-wmc/create-backup, wmc/list-backups
+wmc/execute-php                             — Run custom PHP. Last resort only
+wmc/search-replace-db                       — Find & replace in database. Previews until dry_run=false. Not for Elementor text
+wmc/create-backup, wmc/list-backups          — type database or theme; there is no restore tool
 wmc/manage-transients, wmc/run-wp-cli
-wmc/manage-htaccess                         — Read/write .htaccess file
+wmc/manage-htaccess                         — action read, write (replaces the whole file) or append. A mistake can take the site offline
 
 ### PRODUCT IMPORT
 wmc/preview-woo-import, wmc/import-woo-products, wmc/import-woo-categories
@@ -382,13 +418,12 @@ wmc/seo-get-settings, wmc/seo-update-settings, wmc/seo-set-verification-code
 ### COMMENTS
 wmc/get-comments, wmc/moderate-comment, wmc/delete-comment
 
+{$modules}
 ## Key Rules
-0. ALWAYS call wmc/detect-seo-setup first before any SEO read/write — it tells you the active plugin, correct meta keys, and which ability to use. Never assume.
-1. Post/page/product SEO → the tools for the active SEO plugin (see Read This First); post_id is the WooCommerce product ID too. wmc/get-post-seo and wmc/set-post-seo are for sites with neither Rank Math nor Yoast.
-2. Category/tag SEO → the active plugin's term tool; wmc/get-term-seo and wmc/set-term-seo only when neither is active.
-3. WooCommerce reviews require comment_approved = '1' (integer string), not 'approve'
-4. To discover all available abilities call mcp-adapter/discover-abilities first if unsure which tool to use
-5. All abilities check if they are enabled in the plugin settings — if disabled, the response will tell you how to enable them
+1. SEO: use the tools of the active SEO plugin (see above). post_id is the WooCommerce product ID too.
+2. Reviews: wmc/update-woo-review with status "approve" or "hold". Comments: wmc/moderate-comment with "approve", "unapprove", "spam" or "trash".
+3. Not sure which tool fits: mcp-adapter-discover-abilities.
+4. Show the user what will change before bulk edits, deletions and site-wide changes, and get a yes.
 PROMPT;
 }
 
@@ -622,9 +657,10 @@ add_filter( 'wp_check_filetype_and_ext', function( $data, $file, $filename, $mim
 }, 10, 5 );
 
 /**
- * Increase timeout for downloading external images (WooCommerce CSV importer uses
- * wp_remote_get under the hood — default 5s is too short for large product images).
+ * Give slow image hosts more time (product imports). Only image addresses: raising the limit
+ * for every request would let one slow service hold up the whole site.
  */
-add_filter( 'http_request_timeout', function( $timeout ) {
-	return max( $timeout, 60 );
-} );
+add_filter( 'http_request_timeout', function( $timeout, $url = '' ) {
+	$is_image = preg_match( '#\.(jpe?g|png|gif|webp|avif)$#i', (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	return $is_image ? max( $timeout, 60 ) : $timeout;
+}, 10, 2 );

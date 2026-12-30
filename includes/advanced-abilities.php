@@ -209,7 +209,8 @@ class WMC_Advanced_Abilities {
 				'type' => 'object',
 				'properties' => array(
 					'path'  => array( 'type' => 'string', 'description' => 'File path relative to ABSPATH (e.g. "wp-content/themes/ewebot/functions.php")' ),
-					'lines' => array( 'type' => 'integer', 'description' => 'Max lines to return (default: all)' ),
+					'lines'  => array( 'type' => 'integer', 'description' => 'Max lines to return (default: all)' ),
+					'offset' => array( 'type' => 'integer', 'minimum' => 0, 'description' => 'Skip this many lines first, to read a part of a long file.' ),
 				),
 				'required' => array( 'path' ),
 			),
@@ -276,7 +277,7 @@ class WMC_Advanced_Abilities {
 		// ---------- manage-transients ----------
 		self::register( 'wmc/manage-transients', array(
 			'label'       => 'Manage Transients',
-			'description' => 'Get, set, or delete WordPress transients',
+			'description' => 'Get, set, or delete WordPress transients. Passwords, tokens and keys are shown as (hidden).',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -316,7 +317,7 @@ class WMC_Advanced_Abilities {
 		// ---------- get-post-meta ----------
 		self::register( 'wmc/get-post-meta', array(
 			'label'       => 'Get Post Meta',
-			'description' => 'Read custom fields / ACF fields for any post or page',
+			'description' => 'Read custom fields / ACF fields for any post or page. Passwords and API keys are shown as (hidden).',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -390,13 +391,16 @@ class WMC_Advanced_Abilities {
 		// ---------- get-broken-links ----------
 		self::register( 'wmc/get-broken-links', array(
 			'label'       => 'Get Broken Links',
-			'description' => 'Scan post content for internal broken links (404 pages)',
+			'description' => 'Find internal links that lead nowhere (404, unpublished or missing files) in post content, Elementor pages and menus. Checks up to "limit" posts per call; continue with offset.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
 				'properties' => array(
-					'post_type' => array( 'type' => 'string', 'default' => 'post', 'description' => 'post, page, product, etc.' ),
-					'limit'     => array( 'type' => 'integer', 'default' => 50 ),
+					'post_type' => array( 'type' => 'string', 'default' => 'any', 'description' => 'post, page, product, etc., or "any".' ),
+					'post_id'   => array( 'type' => 'integer', 'description' => 'Only this post.' ),
+					'limit'     => array( 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 500 ),
+					'offset'    => array( 'type' => 'integer', 'default' => 0, 'minimum' => 0 ),
+					'redirects' => array( 'type' => 'boolean', 'default' => false, 'description' => 'Also list links that work only through a redirect.' ),
 				),
 			),
 			'output_schema'       => array( 'type' => 'object' ),
@@ -518,12 +522,12 @@ class WMC_Advanced_Abilities {
 		// ---------- create-backup ----------
 		self::register( 'wmc/create-backup', array(
 			'label'       => 'Create Backup',
-			'description' => 'Export WordPress database as SQL file to wp-content/uploads/wmc-backups/',
+			'description' => 'Back up the database (SQL file) or the active theme (zip) to wp-content/uploads/wmc-backups/. Does not cover uploaded media or plugins.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
 				'properties' => array(
-					'type'      => array( 'type' => 'string', 'enum' => array( 'database', 'uploads', 'theme' ), 'default' => 'database' ),
+					'type'      => array( 'type' => 'string', 'enum' => array( 'database', 'theme' ), 'default' => 'database' ),
 					'filename'  => array( 'type' => 'string', 'description' => 'Custom filename (without extension)' ),
 				),
 			),
@@ -861,9 +865,9 @@ class WMC_Advanced_Abilities {
 		}
 		if ( ! file_exists( $path ) ) return array( 'success' => false, 'message' => 'File not found' );
 		$content = file_get_contents( $path );
-		if ( isset( $input['lines'] ) ) {
+		if ( isset( $input['lines'] ) || ! empty( $input['offset'] ) ) {
 			$all_lines = explode( "\n", $content );
-			$content   = implode( "\n", array_slice( $all_lines, 0, (int) $input['lines'] ) );
+			$content   = implode( "\n", array_slice( $all_lines, (int) ( $input['offset'] ?? 0 ), isset( $input['lines'] ) ? (int) $input['lines'] : null ) );
 		}
 		return array( 'success' => true, 'path' => $path, 'size' => filesize( $path ), 'content' => $content );
 	}
@@ -873,6 +877,11 @@ class WMC_Advanced_Abilities {
 		$real = realpath( dirname( $path ) );
 		if ( ! $real || strpos( trailingslashit( $real ), trailingslashit( realpath( ABSPATH ) ) ) !== 0 ) {
 			return array( 'success' => false, 'message' => 'Invalid or disallowed path' );
+		}
+		// A script in uploads is what an intruder would plant, and nothing legitimate needs one there.
+		$uploads = realpath( wp_upload_dir()['basedir'] );
+		if ( $uploads && 0 === strpos( trailingslashit( $real ), trailingslashit( $uploads ) ) && preg_match( '#\.(php\d?|phtml|phar|phps|cgi|pl|shtml)(\.|$)|^\.(user\.ini|htaccess)$#i', basename( $path ) ) ) {
+			return array( 'success' => false, 'message' => 'Script files are not allowed in the uploads folder.' );
 		}
 		$flag   = ! empty( $input['append'] ) ? FILE_APPEND : 0;
 		$result = file_put_contents( $path, $input['content'], $flag );
@@ -910,10 +919,10 @@ class WMC_Advanced_Abilities {
 	}
 
 	public static function run_wp_cli( $input ) {
-		$wp_cli = shell_exec( 'which wp 2>/dev/null' ) ?: shell_exec( 'where wp 2>NUL' );
+		$wp_cli = WMC_WP_CLI::binary() ?: ( '\\' === DIRECTORY_SEPARATOR && shell_exec( 'where wp 2>NUL' ) ? 'wp' : '' );
 		if ( ! $wp_cli ) return array( 'success' => false, 'message' => 'WP-CLI not found on this server' );
 		$safe_cmd = escapeshellcmd( trim( $input['command'] ) );
-		$output   = shell_exec( 'wp ' . $safe_cmd . ' --path=' . escapeshellarg( ABSPATH ) . ' 2>&1' );
+		$output   = shell_exec( $wp_cli . ' ' . $safe_cmd . ' --path=' . escapeshellarg( ABSPATH ) . ' 2>&1' );
 		return array( 'success' => true, 'command' => 'wp ' . $input['command'], 'output' => $output );
 	}
 
@@ -924,7 +933,7 @@ class WMC_Advanced_Abilities {
 		switch ( $action ) {
 			case 'get':
 				$value = get_transient( $key );
-				return array( 'success' => true, 'key' => $key, 'value' => $value, 'exists' => $value !== false );
+				return array( 'success' => true, 'key' => $key, 'value' => WMC_Site::mask( array( $key => $value ) )[ $key ], 'exists' => $value !== false );
 			case 'set':
 				set_transient( $key, $input['value'], (int) ( $input['expiration'] ?? 0 ) );
 				return array( 'success' => true, 'message' => 'Transient set: ' . $key );
@@ -974,14 +983,14 @@ class WMC_Advanced_Abilities {
 		if ( ! get_post( $id ) ) return array( 'success' => false, 'message' => 'Post not found' );
 		if ( ! empty( $input['meta_key'] ) ) {
 			$val = get_post_meta( $id, sanitize_key( $input['meta_key'] ), true );
-			return array( 'success' => true, 'post_id' => $id, 'meta_key' => $input['meta_key'], 'value' => $val );
+			return array( 'success' => true, 'post_id' => $id, 'meta_key' => $input['meta_key'], 'value' => WMC_Site::mask( array( $input['meta_key'] => $val ) )[ $input['meta_key'] ] );
 		}
 		$raw = get_post_meta( $id );
 		$out = array();
 		foreach ( $raw as $key => $vals ) {
 			$out[ $key ] = count( $vals ) === 1 ? maybe_unserialize( $vals[0] ) : array_map( 'maybe_unserialize', $vals );
 		}
-		return array( 'success' => true, 'post_id' => $id, 'meta' => $out );
+		return array( 'success' => true, 'post_id' => $id, 'meta' => WMC_Site::mask( $out ) );
 	}
 
 	public static function update_post_meta_val( $input ) {
@@ -1011,15 +1020,19 @@ class WMC_Advanced_Abilities {
 			if ( defined( 'RANK_MATH_VERSION' ) )      $plugin = 'rankmath';
 			elseif ( defined( 'WPSEO_VERSION' ) )      $plugin = 'yoast';
 			elseif ( class_exists( 'AIOSEO\Plugin\AIOSEO' ) ) $plugin = 'aioseo';
-			else $plugin = 'yoast';
+			else $plugin = 'none';
+		}
+		if ( 'none' === $plugin && WMC_SEO_Output::other_plugin() ) {
+			return array( 'success' => false, 'message' => WMC_SEO_Output::other_plugin() . ' controls SEO on this site and no tool here writes its fields, so nothing was saved.' );
 		}
 
 		$map = array(
 			'yoast'    => array( 'title' => '_yoast_wpseo_title',    'desc' => '_yoast_wpseo_metadesc' ),
 			'rankmath' => array( 'title' => 'rank_math_title',       'desc' => 'rank_math_description' ),
 			'aioseo'   => array( 'title' => '_aioseo_title',         'desc' => '_aioseo_description' ),
+			'none'     => array( 'title' => '_wmc_seo_title',        'desc' => '_wmc_seo_description' ),
 		);
-		$keys = $map[ $plugin ] ?? $map['yoast'];
+		$keys = $map[ $plugin ] ?? $map['none'];
 
 		$results = array();
 		foreach ( $input['items'] as $item ) {
@@ -1034,25 +1047,7 @@ class WMC_Advanced_Abilities {
 	}
 
 	public static function get_broken_links( $input ) {
-		$post_type = sanitize_key( $input['post_type'] ?? 'post' );
-		$posts     = get_posts( array( 'post_type' => $post_type, 'posts_per_page' => (int) ( $input['limit'] ?? 50 ), 'post_status' => 'publish' ) );
-		$broken    = array();
-
-		foreach ( $posts as $post ) {
-			preg_match_all( '/href=["\']([^"\']+)["\']/i', $post->post_content, $matches );
-			foreach ( $matches[1] as $url ) {
-				if ( strpos( $url, get_site_url() ) === 0 ) {
-					$path = parse_url( $url, PHP_URL_PATH );
-					if ( $path ) {
-						$q = new WP_Query( array( 'pagename' => trim( $path, '/' ), 'posts_per_page' => 1 ) );
-						if ( ! $q->have_posts() && ! get_page_by_path( trim( $path, '/' ) ) ) {
-							$broken[] = array( 'post_id' => $post->ID, 'post_title' => $post->post_title, 'broken_url' => $url );
-						}
-					}
-				}
-			}
-		}
-		return array( 'success' => true, 'count' => count( $broken ), 'broken_links' => $broken );
+		return WMC_WP_Search::broken_links( (array) $input );
 	}
 
 	public static function get_404_logs( $input ) {
@@ -1298,7 +1293,7 @@ class WMC_Advanced_Abilities {
 				'properties' => array(
 					'structure' => array(
 						'type'        => 'string',
-						'description' => 'Permalink structure tag or a common preset name: "plain", "day", "month", "numeric", "postname", "custom". For custom pass a WP structure tag like "/%category%/%postname%/".',
+						'description' => 'Permalink structure tag or a common preset name: "plain", "day", "month", "numeric", "postname". Or your own structure with WordPress tags, like "/%category%/%postname%/".',
 					),
 				),
 				'required' => array( 'structure' ),
@@ -1470,8 +1465,10 @@ class WMC_Advanced_Abilities {
 
 		if ( isset( $presets[ $input ] ) ) {
 			$structure = $presets[ $input ];
+		} elseif ( preg_match( '/%(post_id|postname)%/', $input ) ) {
+			$structure = '/' . ltrim( $input, '/' );
 		} else {
-			$structure = $input;
+			return array( 'success' => false, 'message' => 'Not a permalink structure. Use plain, day, month, numeric, postname, or your own structure that contains %postname% or %post_id%, like /%category%/%postname%/. Nothing was changed.' );
 		}
 
 		global $wp_rewrite;

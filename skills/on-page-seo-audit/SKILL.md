@@ -8,26 +8,36 @@ description: Run a deep SEO audit on a single post, page, or product — meta ti
 
 # On-Page SEO Audit
 
-Audits a single piece of content end-to-end instead of just running the plugin's built-in check in isolation — cross-references the result against slug quality and schema presence too.
+All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+
+## Pick the tools
+
+| | Rank Math | Yoast | All in One SEO, or none |
+|---|---|---|---|
+| Read SEO | `rank-math/get-post-seo-meta` | `wmc/yoast-get-post-seo` | `wmc/get-post-seo` |
+| Read schema | `rank-math/get-post-schema` | `schema_page_type`, `schema_article_type` in the read above | `wmc/get-schema-markup` |
+| Write SEO | `wmc/rankmath-set-seo` | `wmc/yoast-set-post-seo` | `wmc/set-post-seo` |
+| Write schema | `wmc/rankmath-set-schema` | see the `schema-markup-builder` skill | `wmc/add-schema-markup` |
+
+`wmc/detect-seo-setup` shows the active plugin. With `seo_plugin` = `none` use the last column: this plugin prints the tags itself. If it names a plugin that is not in the table, no tool here can write: tell the user to edit SEO there.
+
+All in One SEO is not tested and keeps its data in a table of its own: change one post, open the page source, and go on only if the new value is there.
 
 ## Steps
 
-1. Call `wmc/detect-seo-setup` once per session before any other SEO call — tells you which SEO plugin (Yoast/RankMath/AIOSEO/none) is active and the correct meta keys/abilities to use for this site.
-2. Call `wmc/get-post-seo` with the `post_id` — current SEO title, description, focus keyword, robots, canonical, Open Graph/Twitter data.
-3. Call `wmc/get-seo-audit` with the `post_id` — title/description length verdict, keyword density, heading structure, image alt coverage, internal link count.
-4. Call `wmc/get-schema-markup` with the `post_id` — check whether structured data exists and which type.
-5. Call `wmc/get-post-slug` with the `post_id` — flag non-descriptive or overly long slugs (numeric, stop-word-heavy, auto-generated).
-6. Score and flag:
-   - Title missing or >60 characters → **Critical**
+1. `wmc/inspect-post` with `post_id` or `url`. It gives the ID, the content, the `editor`, the SEO plugin and the tool to edit with.
+2. Read SEO and schema as in the table.
+3. `wmc/get-seo-audit`: lengths, keyword density, headings, alt text, internal links. It reads the stored content only, so on Elementor, WPBakery, Divi and Bricks pages headings, images and links can be wrong. There use `wmc/elementor-inspect` or `wmc/wpbakery-inspect`, or open the page. Its score is a rough guide; ignore the keyword density check.
+4. Judge the slug from the `slug` of step 1.
+5. Rate:
+   - noindex on a page that should rank → **Critical**
+   - Canonical pointing to another page → **Critical**, unless intended
+   - No own title, or over 60 characters → **High** (Rank Math and Yoast show a template title when it is empty)
    - Description missing or outside 120–158 characters → **High**
-   - Focus keyword absent from title, first paragraph, or URL → **Medium**
-   - Images in content missing alt text → **Medium** (cross-reference the `image-seo-fixer` skill)
-   - No schema markup where the content type suits one (Article/Product/FAQ) → **Low** (cross-reference the `schema-markup-builder` skill)
-   - Robots set to noindex/nofollow → **Critical**, unless clearly intentional (e.g. a thank-you or admin page)
+   - Keyword not in title, first paragraph or URL → **Medium**
+   - Images without alt text → **Medium** (`image-seo-fixer` skill)
+   - No fitting schema → **Low** (`schema-markup-builder` skill)
 
 ## Output format
 
-Single markdown report for the page:
-- **Score** (0–100 heuristic) and a one-line verdict
-- Findings grouped Critical → High → Medium → Low, each with the exact field and the suggested fix
-- A "Ready-to-apply" list of the exact write calls needed (`wmc/set-post-seo`, `wmc/add-schema-markup`, etc.) — present this list and ask the user to confirm before calling any write ability, since these change live content.
+A one-line verdict, findings from Critical to Low with the exact field and fix, then the exact write calls you propose. Ask for a yes before making any of them.

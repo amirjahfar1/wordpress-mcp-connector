@@ -72,6 +72,34 @@ class WMC_SEO_Abilities {
 		return 'none';
 	}
 
+	/** Refusal when values saved for $plugin would never appear on the site, else null. */
+	private static function no_effect( $plugin ) {
+		$detected = self::detect_seo_plugin();
+		$other    = 'none' === $detected ? WMC_SEO_Output::other_plugin() : '';
+		if ( $other ) {
+			return array( 'success' => false, 'message' => $other . ' controls SEO on this site and no tool here writes its fields, so nothing was saved. Tell the user to edit SEO in that plugin.' );
+		}
+		if ( 'auto' !== $plugin && $plugin !== $detected ) {
+			return array( 'success' => false, 'message' => 'The active SEO plugin is "' . $detected . '", not "' . $plugin . '", so the values would not appear on the site and nothing was saved. Leave out "plugin".' );
+		}
+		return null;
+	}
+
+	/** Save robots the way the active SEO plugin reads them. $directives: any of index, noindex, follow, nofollow, noarchive ... */
+	private static function save_robots( $post_id, $active, array $directives ) {
+		if ( 'yoast' === $active ) {
+			// Yoast: 1 = noindex, 2 = index even when the post type default is noindex, 0 = default.
+			update_post_meta( $post_id, '_yoast_wpseo_meta-robots-noindex', in_array( 'noindex', $directives, true ) ? '1' : ( in_array( 'index', $directives, true ) ? '2' : '0' ) );
+			update_post_meta( $post_id, '_yoast_wpseo_meta-robots-nofollow', in_array( 'nofollow', $directives, true ) ? '1' : '0' );
+			$advanced = array_intersect( $directives, array( 'noarchive', 'nosnippet', 'noimageindex' ) );
+			update_post_meta( $post_id, '_yoast_wpseo_meta-robots-adv', implode( ',', $advanced ) );
+		} elseif ( 'rankmath' === $active ) {
+			update_post_meta( $post_id, 'rank_math_robots', array_values( $directives ) );
+		} else {
+			update_post_meta( $post_id, self::seo_meta_keys( $active )['robots'], implode( ',', $directives ) );
+		}
+	}
+
 	private static function seo_meta_keys( $plugin = 'auto' ) {
 		if ( $plugin === 'auto' ) $plugin = self::detect_seo_plugin();
 		$map = array(
@@ -152,7 +180,7 @@ class WMC_SEO_Abilities {
 		// ---------- detect-seo-setup ----------
 		self::register( 'wmc/detect-seo-setup', array(
 			'label'               => 'Detect SEO Setup',
-			'description'         => 'ALWAYS call this first before any SEO read/write operation. Returns which SEO plugin is active (Yoast/RankMath/AIOSEO/none), its version, supported content types, correct meta keys for posts and terms, and the recommended ability to use for each content type. Prevents trial-and-error when updating meta on posts, pages, products, categories, or tags.',
+			'description'         => 'Returns which SEO plugin is active (Yoast/RankMath/AIOSEO/none), its version, meta keys for posts and terms, and the ability to use for each content type. The system prompt already names the active plugin, so call this only when unsure.',
 			'category'            => 'wp-content-manager',
 			'input_schema'        => array( 'type' => 'object', 'properties' => array() ),
 			'output_schema'       => array( 'type' => 'object' ),
@@ -369,13 +397,13 @@ class WMC_SEO_Abilities {
 		// ---------- get-sitemap-urls ----------
 		self::register( 'wmc/get-sitemap-urls', array(
 			'label'       => 'Get Sitemap URLs',
-			'description' => 'List all URLs registered in the WordPress sitemap (via SEO plugin or core sitemap)',
+			'description' => 'List the URLs that are really in the XML sitemap of the site (Rank Math, Yoast, All in One SEO or WordPress itself)',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type'       => 'object',
 				'properties' => array(
-					'post_type' => array( 'type' => 'string', 'description' => 'Filter by post type (post, page, product, etc.). Empty = all.', 'default' => '' ),
-					'limit'     => array( 'type' => 'integer', 'default' => 100 ),
+					'post_type' => array( 'type' => 'string', 'description' => 'Filter by post type (post, page, product, etc.) or taxonomy (category, product_cat). Empty = all.', 'default' => '' ),
+					'limit'     => array( 'type' => 'integer', 'default' => 100, 'minimum' => 1, 'maximum' => 1000 ),
 				),
 			),
 			'output_schema'       => array( 'type' => 'object' ),
@@ -386,7 +414,7 @@ class WMC_SEO_Abilities {
 		// ---------- ping-search-engines ----------
 		self::register( 'wmc/ping-search-engines', array(
 			'label'       => 'Ping Search Engines',
-			'description' => 'Send sitemap ping to Google and Bing to request re-indexing',
+			'description' => 'Does not send anything: Google and Bing closed their sitemap ping addresses. Returns the sitemap address and what the user can do instead.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type'       => 'object',
@@ -402,7 +430,7 @@ class WMC_SEO_Abilities {
 		// ---------- exclude-from-sitemap ----------
 		self::register( 'wmc/exclude-from-sitemap', array(
 			'label'       => 'Exclude Post from Sitemap',
-			'description' => 'Include or exclude a specific post/page from the XML sitemap',
+			'description' => 'Include or exclude a specific post/page from the XML sitemap. The page can still be indexed: use wmc/set-post-robots for noindex.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type'       => 'object',
@@ -644,6 +672,12 @@ class WMC_SEO_Abilities {
 		);
 		$term_keys = $term_keys_map[ $plugin ] ?? $term_keys_map['none'];
 
+		$write = array( 'yoast' => array( 'wmc/yoast-set-post-seo', 'wmc/yoast-set-term-seo' ), 'rankmath' => array( 'wmc/rankmath-set-seo', 'wmc/rankmath-set-term-seo' ) )[ $plugin ] ?? array( 'wmc/set-post-seo', 'wmc/set-term-seo' );
+		$other = 'none' === $plugin ? WMC_SEO_Output::other_plugin() : '';
+		if ( $other ) {
+			return array( 'success' => true, 'seo_plugin' => $other, 'version' => '', 'supported_types' => array(), 'instruction' => 'No tool here writes the fields of ' . $other . '. Tell the user to edit SEO in that plugin.' );
+		}
+
 		// Check if term meta is REST-exposed
 		$term_rest_exposed = false;
 		$rest_routes       = rest_get_server()->get_routes();
@@ -661,7 +695,7 @@ class WMC_SEO_Abilities {
 			'supported_types'    => array(
 				'posts'     => array(
 					'supported'          => true,
-					'recommended_ability'=> 'wmc/set-post-seo',
+					'recommended_ability'=> $write[0],
 					'meta_key_title'     => $keys['title'],
 					'meta_key_desc'      => $keys['desc'],
 					'meta_key_keyword'   => $keys['keyword'],
@@ -669,22 +703,22 @@ class WMC_SEO_Abilities {
 				),
 				'pages'     => array(
 					'supported'          => true,
-					'recommended_ability'=> 'wmc/set-post-seo',
+					'recommended_ability'=> $write[0],
 					'meta_key_title'     => $keys['title'],
 					'meta_key_desc'      => $keys['desc'],
 					'storage'            => 'post_meta',
 				),
 				'products'  => array(
 					'supported'          => true,
-					'recommended_ability'=> 'wmc/set-post-seo',
-					'note'               => 'WooCommerce products are posts — use post_id with wmc/set-post-seo',
+					'recommended_ability'=> $write[0],
+					'note'               => 'WooCommerce products are posts: use the product ID with ' . $write[0],
 					'meta_key_title'     => $keys['title'],
 					'meta_key_desc'      => $keys['desc'],
 					'storage'            => 'post_meta',
 				),
 				'terms'     => array(
 					'supported'          => true,
-					'recommended_ability'=> 'wmc/set-term-seo',
+					'recommended_ability'=> $write[1],
 					'note'               => 'Works for category, post_tag, product_cat, product_tag. Use term_id + taxonomy.',
 					'meta_key_title'     => $term_keys['title'],
 					'meta_key_desc'      => $term_keys['desc'],
@@ -695,9 +729,9 @@ class WMC_SEO_Abilities {
 			),
 			'do_not_use'         => array(
 				'wp_get_seo_meta on terms' => 'Does not work — terms use term_meta not post_meta',
-				'REST /wp-json/yoast/v1 on terms' => $plugin === 'yoast' ? 'Yoast does not expose term meta via REST — use wmc/set-term-seo directly' : 'N/A',
+				'REST /wp-json/yoast/v1 on terms' => $plugin === 'yoast' ? 'Yoast does not expose term meta via REST — use wmc/yoast-set-term-seo' : 'N/A',
 			),
-			'instruction'        => 'Use wmc/set-post-seo for posts/pages/products. Use wmc/set-term-seo for all taxonomy terms. Never use post_meta functions on terms.',
+			'instruction'        => 'Use ' . $write[0] . ' for posts, pages and products and ' . $write[1] . ' for all taxonomy terms. Never use post meta tools on terms.',
 		);
 	}
 
@@ -755,6 +789,7 @@ class WMC_SEO_Abilities {
 		$taxonomy = sanitize_text_field( $params['taxonomy'] ?? 'category' );
 		$term     = get_term( $term_id, $taxonomy );
 		if ( ! $term || is_wp_error( $term ) ) return array( 'success' => false, 'message' => 'Term not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$plugin  = $params['plugin'] ?? 'auto';
 		$active  = $plugin === 'auto' ? self::detect_seo_plugin() : $plugin;
@@ -844,6 +879,7 @@ class WMC_SEO_Abilities {
 		$post_id = intval( $params['post_id'] ?? 0 );
 		$post    = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$plugin  = $params['plugin'] ?? 'auto';
 		$keys    = self::seo_meta_keys( $plugin );
@@ -854,8 +890,18 @@ class WMC_SEO_Abilities {
 			'seo_description' => 'desc',
 			'focus_keyword'   => 'keyword',
 			'canonical_url'   => 'canonical',
-			'robots'          => 'robots',
 		);
+
+		if ( isset( $params['robots'] ) ) {
+			$known      = array( 'index', 'noindex', 'follow', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex' );
+			$directives = array_values( array_unique( array_filter( preg_split( '/[\s,]+/', strtolower( (string) $params['robots'] ) ) ) ) );
+			$unknown    = array_diff( $directives, $known );
+			if ( $unknown || ( in_array( 'index', $directives, true ) && in_array( 'noindex', $directives, true ) ) || ( in_array( 'follow', $directives, true ) && in_array( 'nofollow', $directives, true ) ) ) {
+				return array( 'success' => false, 'message' => 'robots must be a comma separated list of ' . implode( ', ', $known ) . ', without contradictions. Nothing was saved.' );
+			}
+			self::save_robots( $post_id, 'auto' === $plugin ? self::detect_seo_plugin() : $plugin, $directives );
+			$updated[] = 'robots';
+		}
 
 		foreach ( $fields as $param_key => $meta_key ) {
 			if ( isset( $params[ $param_key ] ) ) {
@@ -964,6 +1010,7 @@ class WMC_SEO_Abilities {
 		$post_id = intval( $params['post_id'] ?? 0 );
 		$post    = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$plugin  = $params['plugin'] ?? 'auto';
 		$keys    = self::seo_meta_keys( $plugin );
@@ -996,6 +1043,7 @@ class WMC_SEO_Abilities {
 		$post_id = intval( $params['post_id'] ?? 0 );
 		$post    = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$plugin  = $params['plugin'] ?? 'auto';
 		$keys    = self::seo_meta_keys( $plugin );
@@ -1061,10 +1109,10 @@ class WMC_SEO_Abilities {
 
 		switch ( strtolower( $type ) ) {
 			case 'article':
-			case 'bloggingpost':
+			case 'blogposting':
 				return array(
 					'@context'         => 'https://schema.org',
-					'@type'            => 'Article',
+					'@type'            => 'blogposting' === strtolower( $type ) ? 'BlogPosting' : 'Article',
 					'headline'         => $data['headline'] ?? $title,
 					'datePublished'    => $date,
 					'dateModified'     => $mod,
@@ -1213,71 +1261,17 @@ class WMC_SEO_Abilities {
 
 	public static function get_sitemap_urls( $params ) {
 		if ( ! self::is_enabled( 'seo_adv', 'sitemap' ) ) return self::disabled( 'Sitemap Management', 'seo_adv', 'sitemap' );
-		$post_type = sanitize_key( $params['post_type'] ?? '' );
-		$limit     = intval( $params['limit'] ?? 100 );
-
-		$args = array(
-			'post_status'    => 'publish',
-			'posts_per_page' => $limit,
-			'fields'         => 'ids',
-		);
-		if ( $post_type ) {
-			$args['post_type'] = $post_type;
-		} else {
-			$args['post_type'] = get_post_types( array( 'public' => true ) );
-		}
-
-		$ids  = get_posts( $args );
-		$urls = array();
-		foreach ( $ids as $id ) {
-			$urls[] = array(
-				'id'        => $id,
-				'url'       => get_permalink( $id ),
-				'title'     => get_the_title( $id ),
-				'post_type' => get_post_type( $id ),
-				'modified'  => get_post_modified_time( 'Y-m-d', false, $id ),
-			);
-		}
-
-		$sitemap_url = get_home_url() . '/wp-sitemap.xml';
-
-		return array(
-			'success'     => true,
-			'total'       => count( $urls ),
-			'sitemap_xml' => $sitemap_url,
-			'urls'        => $urls,
-		);
+		$found = WMC_SEO_Output::sitemap_urls( sanitize_key( $params['post_type'] ?? '' ), min( 1000, max( 1, (int) ( $params['limit'] ?? 100 ) ) ) );
+		if ( is_wp_error( $found ) ) return array( 'success' => false, 'message' => $found->get_error_message() );
+		return array( 'success' => true, 'total' => count( $found['urls'] ) ) + $found;
 	}
 
 	public static function ping_search_engines( $params ) {
 		if ( ! self::is_enabled( 'seo_adv', 'sitemap' ) ) return self::disabled( 'Sitemap Management', 'seo_adv', 'sitemap' );
-		$sitemap = esc_url_raw( $params['sitemap_url'] ?? '' );
-		if ( ! $sitemap ) {
-			$sitemap = get_home_url() . '/wp-sitemap.xml';
-		}
-
-		$results = array();
-
-		$engines = array(
-			'Google' => 'https://www.google.com/ping?sitemap=' . urlencode( $sitemap ),
-			'Bing'   => 'https://www.bing.com/ping?sitemap=' . urlencode( $sitemap ),
-		);
-
-		foreach ( $engines as $name => $ping_url ) {
-			$response = wp_remote_get( $ping_url, array( 'timeout' => 15 ) );
-			if ( is_wp_error( $response ) ) {
-				$results[ $name ] = array( 'success' => false, 'error' => $response->get_error_message() );
-			} else {
-				$code             = wp_remote_retrieve_response_code( $response );
-				$results[ $name ] = array( 'success' => $code === 200, 'http_code' => $code );
-			}
-		}
-
+		$sitemap = esc_url_raw( $params['sitemap_url'] ?? '' ) ?: WMC_SEO_Output::sitemap_index();
 		return array(
-			'success'     => true,
-			'sitemap_url' => $sitemap,
-			'results'     => $results,
-			'message'     => 'Ping requests sent to search engines.',
+			'success' => false,
+			'message' => 'Nothing was sent: Google and Bing closed their sitemap ping addresses. Search engines read the sitemap by themselves. To speed it up, the user can submit ' . $sitemap . ' in Google Search Console and Bing Webmaster Tools.',
 		);
 	}
 
@@ -1288,9 +1282,16 @@ class WMC_SEO_Abilities {
 		$plugin  = $params['plugin'] ?? 'auto';
 		$post    = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
-		$keys = self::seo_meta_keys( $plugin );
-		update_post_meta( $post_id, $keys['sitemap_exclude'], $exclude ? '1' : '0' );
+		// Any of these keys keeps the post out, so clear all of them to bring it back.
+		foreach ( WMC_SEO_Output::EXCLUDE_KEYS as $key ) {
+			delete_post_meta( $post_id, $key );
+		}
+		if ( $exclude ) {
+			update_post_meta( $post_id, self::seo_meta_keys( $plugin )['sitemap_exclude'], '1' );
+		}
+		WMC_SEO_Output::clear_sitemap_cache();
 
 		return array(
 			'success'    => true,
@@ -1312,6 +1313,7 @@ class WMC_SEO_Abilities {
 		$plugin        = $params['plugin'] ?? 'auto';
 		$post          = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$keys = self::seo_meta_keys( $plugin );
 
@@ -1378,6 +1380,7 @@ class WMC_SEO_Abilities {
 		$post    = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
 		if ( ! $keyword ) return array( 'success' => false, 'message' => 'Keyword cannot be empty.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$keys = self::seo_meta_keys( $plugin );
 		update_post_meta( $post_id, $keys['keyword'], $keyword );
@@ -1393,6 +1396,7 @@ class WMC_SEO_Abilities {
 
 	public static function bulk_set_focus_keywords( $params ) {
 		if ( ! self::is_enabled( 'seo_adv', 'keywords' ) ) return self::disabled( 'Focus Keywords (Bulk)', 'seo_adv', 'keywords' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 		$items  = $params['items'] ?? array();
 		$plugin = $params['plugin'] ?? 'auto';
 		$keys   = self::seo_meta_keys( $plugin );
@@ -1438,27 +1442,24 @@ class WMC_SEO_Abilities {
 		$plugin    = $params['plugin'] ?? 'auto';
 		$post      = get_post( $post_id );
 		if ( ! $post ) return array( 'success' => false, 'message' => 'Post not found.' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 
 		$directives = array();
 		if ( $noindex )   $directives[] = 'noindex';
 		if ( ! $noindex ) $directives[] = 'index';
 		if ( $nofollow )  $directives[] = 'nofollow';
 		if ( ! $nofollow )$directives[] = 'follow';
+		// Keep what this tool was not asked about.
+		$had = array( 'yoast' => explode( ',', (string) get_post_meta( $post_id, '_yoast_wpseo_meta-robots-adv', true ) ), 'rankmath' => (array) get_post_meta( $post_id, 'rank_math_robots', true ) )[ 'auto' === $plugin ? self::detect_seo_plugin() : $plugin ] ?? array();
+		if ( ! isset( $params['noarchive'] ) ) $noarchive = in_array( 'noarchive', $had, true );
 		if ( $noarchive ) $directives[] = 'noarchive';
+		$directives = array_merge( $directives, array_values( array_intersect( array( 'nosnippet', 'noimageindex' ), $had ) ) );
 
-		$keys        = self::seo_meta_keys( $plugin );
 		$robots_str  = implode( ',', $directives );
 
 		$active = $plugin === 'auto' ? self::detect_seo_plugin() : $plugin;
 
-		if ( $active === 'yoast' ) {
-			update_post_meta( $post_id, '_yoast_wpseo_meta-robots-noindex', $noindex ? '1' : '0' );
-			update_post_meta( $post_id, '_yoast_wpseo_meta-robots-nofollow', $nofollow ? '1' : '0' );
-		} elseif ( $active === 'rankmath' ) {
-			update_post_meta( $post_id, 'rank_math_robots', $directives );
-		} else {
-			update_post_meta( $post_id, $keys['robots'], $robots_str );
-		}
+		self::save_robots( $post_id, $active, $directives );
 
 		return array(
 			'success'    => true,
@@ -1471,6 +1472,7 @@ class WMC_SEO_Abilities {
 
 	public static function bulk_set_robots( $params ) {
 		if ( ! self::is_enabled( 'seo_adv', 'robots' ) ) return self::disabled( 'Robots (noindex / nofollow)', 'seo_adv', 'robots' );
+		if ( $refused = self::no_effect( $params['plugin'] ?? 'auto' ) ) return $refused;
 		$post_ids  = array_map( 'intval', $params['post_ids'] ?? array() );
 		$noindex   = (bool) ( $params['noindex'] ?? false );
 		$nofollow  = (bool) ( $params['nofollow'] ?? false );
