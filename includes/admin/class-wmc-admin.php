@@ -10,20 +10,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WMC_Admin {
 
 	const TABS = array(
-		'dashboard'  => 'Dashboard',
-		'connection' => 'Connection',
-		'tools'      => 'Tools',
-		'modules'    => 'Modules',
-		'activity'   => 'Activity',
+		'dashboard'  => array( 'Dashboard', 'dashboard' ),
+		'connection' => array( 'Connection', 'admin-links' ),
+		'tools'      => array( 'Tools', 'admin-tools' ),
+		'modules'    => array( 'Modules', 'screenoptions' ),
+		'activity'   => array( 'Activity', 'backup' ),
 	);
 
 	const GROUPS = array(
-		'content'   => 'Content',
-		'design'    => 'Design',
-		'seo'       => 'SEO',
-		'store'     => 'Store',
-		'site'      => 'Site',
-		'developer' => 'Developer',
+		'content'   => array( 'Content', '📝' ),
+		'design'    => array( 'Design', '🎨' ),
+		'seo'       => array( 'SEO', '🔍' ),
+		'store'     => array( 'Store', '🛒' ),
+		'site'      => array( 'Site', '⚙️' ),
+		'developer' => array( 'Developer', '⚠️' ),
 	);
 
 	/** Settings section => group and heading. Sections about the same thing share a heading. */
@@ -115,14 +115,26 @@ class WMC_Admin {
 		$tab = self::tab();
 		?>
 		<div class="wrap wmc">
-			<header class="wmc-head">
-				<h1>MCP Connector <span class="wmc-version"><?php echo esc_html( WMC_VERSION ); ?></span></h1>
-				<nav class="wmc-tabs" aria-label="MCP Connector">
-					<?php foreach ( self::TABS as $id => $label ) : ?>
-						<a href="<?php echo esc_url( self::url( $id ) ); ?>"<?php echo $id === $tab ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
-					<?php endforeach; ?>
-				</nav>
+			<header class="wmc-header">
+				<div class="wmc-brand">
+					<div class="wmc-logo"><span class="dashicons dashicons-admin-tools" aria-hidden="true"></span></div>
+					<div>
+						<h1>WordPress MCP Connector</h1>
+						<span class="wmc-version">v<?php echo esc_html( WMC_VERSION ); ?></span>
+					</div>
+				</div>
+				<div class="wmc-row">
+					<a class="wmc-ghost" href="https://github.com/amirjahfar1/wordpress-mcp-connector" target="_blank" rel="noopener"><span class="dashicons dashicons-book" aria-hidden="true"></span>Guide</a>
+					<?php if ( current_user_can( 'update_plugins' ) ) : ?>
+						<a class="wmc-ghost" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wmc_check_update' ), 'wmc_check_update' ) ); ?>"><span class="dashicons dashicons-update" aria-hidden="true"></span>Check for updates</a>
+					<?php endif; ?>
+				</div>
 			</header>
+			<nav class="wmc-tabs" aria-label="MCP Connector">
+				<?php foreach ( self::TABS as $id => $tab_info ) : ?>
+					<a href="<?php echo esc_url( self::url( $id ) ); ?>"<?php echo $id === $tab ? ' aria-current="page"' : ''; ?>><span class="dashicons dashicons-<?php echo esc_attr( $tab_info[1] ); ?>" aria-hidden="true"></span><?php echo esc_html( $tab_info[0] ); ?></a>
+				<?php endforeach; ?>
+			</nav>
 			<hr class="wp-header-end">
 			<?php
 			settings_errors( 'general' ); // "Settings saved."
@@ -141,6 +153,20 @@ class WMC_Admin {
 		<?php
 	}
 
+	/** One of the number boxes at the top of a tab. */
+	private static function stat( $icon, $colour, $number, $label, $id = '', $url = '' ) {
+		printf(
+			'<%1$s class="wmc-stat"%2$s><span class="wmc-stat-icon wmc-%3$s"><span class="dashicons dashicons-%4$s" aria-hidden="true"></span></span><span><strong%5$s>%6$s</strong><small>%7$s</small></span></%1$s>',
+			$url ? 'a' : 'div',
+			$url ? ' href="' . esc_url( $url ) . '"' : '',
+			esc_attr( $colour ),
+			esc_attr( $icon ),
+			$id ? ' id="' . esc_attr( $id ) . '"' : '',
+			esc_html( $number ),
+			esc_html( $label )
+		);
+	}
+
 	private static function ago( $time ) {
 		return $time ? human_time_diff( $time ) . ' ago' : 'Never';
 	}
@@ -154,14 +180,7 @@ class WMC_Admin {
 		$connections = WMC_Connections::all();
 		$since       = gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS );
 		$calls       = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) AS total, SUM(status = %s) AS failed, SUM(changes) AS changes, MAX(created_gmt) AS latest FROM ' . WMC_Log::table() . " WHERE kind = 'call' AND created_gmt >= %s", 'error', $since ) ); // phpcs:ignore WordPress.DB.PreparedSQL
-		$total       = 0;
-		$on          = 0;
-		foreach ( self::groups() as $group ) {
-			foreach ( $group as $rows ) {
-				$total += count( $rows );
-				$on    += count( array_filter( array_column( $rows, 'on' ) ) );
-			}
-		}
+		list( $total, $on ) = self::count_tools( self::groups() );
 		$changes = WMC_Activity::list_changes( array( 'per_page' => 6 ) );
 
 		if ( ! $connections ) :
@@ -173,16 +192,18 @@ class WMC_Admin {
 			</section>
 		<?php endif; ?>
 
-		<dl class="wmc-facts">
-			<div><dt>Connected apps</dt><dd><a href="<?php echo esc_url( self::url( 'connection' ) ); ?>"><?php echo count( $connections ); ?></a></dd></div>
-			<div><dt>Switches on</dt><dd><a href="<?php echo esc_url( self::url( 'tools' ) ); ?>"><?php echo (int) $on . ' of ' . (int) $total; ?></a></dd></div>
-			<div><dt>Calls in 7 days</dt><dd><a href="<?php echo esc_url( self::url( 'activity' ) ); ?>"><?php echo esc_html( number_format_i18n( (int) $calls->total ) ); ?></a></dd></div>
-			<div><dt>Failed</dt><dd><a href="<?php echo esc_url( self::url( 'activity', array( 'status' => 'error' ) ) ); ?>"><?php echo esc_html( number_format_i18n( (int) $calls->failed ) ); ?></a></dd></div>
-			<div><dt>Last call</dt><dd><?php echo $calls->latest ? esc_html( self::ago( strtotime( $calls->latest . ' UTC' ) ) ) : 'None yet'; ?></dd></div>
-		</dl>
+		<div class="wmc-stats">
+			<?php
+			self::stat( 'admin-links', 'indigo', count( $connections ), 'Connected apps', '', self::url( 'connection' ) );
+			self::stat( 'yes', 'green', $on, 'of ' . $total . ' tools enabled', '', self::url( 'tools' ) );
+			self::stat( 'chart-bar', 'amber', number_format_i18n( (int) $calls->total ), 'Calls in 7 days', '', self::url( 'activity' ) );
+			self::stat( 'warning', 'red', number_format_i18n( (int) $calls->failed ), 'Failed', '', self::url( 'activity', array( 'status' => 'error' ) ) );
+			?>
+		</div>
 
 		<section class="wmc-panel">
 			<h2>Latest changes</h2>
+			<?php if ( $calls->latest ) : ?><p class="wmc-soft">Last call: <?php echo esc_html( self::ago( strtotime( $calls->latest . ' UTC' ) ) ); ?></p><?php endif; ?>
 			<?php if ( ! $changes['changes'] ) : ?>
 				<p>Nothing has been changed by an AI app in the last 30 days. Changes appear here and can be undone.</p>
 			<?php else : ?>
@@ -203,13 +224,9 @@ class WMC_Admin {
 		</section>
 
 		<section class="wmc-panel">
-			<h2>Updates and help</h2>
+			<h2>Updates and support</h2>
 			<?php do_action( 'wmc_settings_notices' ); ?>
 			<p class="wmc-row">
-				<?php if ( current_user_can( 'update_plugins' ) ) : ?>
-					<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wmc_check_update' ), 'wmc_check_update' ) ); ?>">Check for updates</a>
-				<?php endif; ?>
-				<a href="https://github.com/amirjahfar1/wordpress-mcp-connector" target="_blank" rel="noopener">Guide on GitHub</a>
 				<a href="<?php echo esc_url( wp_nonce_url( rest_url( 'wmc/v1/diagnose' ), 'wp_rest' ) ); ?>" target="_blank" rel="noopener">Technical details for support</a>
 			</p>
 		</section>
@@ -239,8 +256,14 @@ class WMC_Admin {
 			'desktop' => array( 'Claude Desktop, local', 'And other apps, with Node.js' ),
 		);
 		?>
-		<section class="wmc-panel">
-			<h2>Connect an app</h2>
+		<?php $list = WMC_Connections::all(); ?>
+		<section class="wmc-connect">
+			<div class="wmc-connect-head">
+				<div><h2>Connect an app to your site</h2><p>Every app gets its own connection. Set it up once and it keeps working.</p></div>
+				<span class="wmc-pill"><i></i><?php echo esc_html( sprintf( 1 === count( $list ) ? '%d app connected' : '%d apps connected', count( $list ) ) ); ?></span>
+			</div>
+			<ol class="wmc-steps" aria-label="Steps"><li>Choose your app</li><li>Create the connection</li><li>Add it to the app</li></ol>
+			<div class="wmc-connect-body">
 			<fieldset class="wmc-apps">
 				<legend>Which app do you use?</legend>
 				<?php foreach ( $apps as $id => $app ) : ?>
@@ -289,11 +312,11 @@ class WMC_Admin {
 				<p class="wmc-note">This contains your password and is shown only once. Do not share it.</p>
 				<p id="wmc-test" class="wmc-state" role="status"></p>
 			</div>
+			</div>
 		</section>
 
 		<section class="wmc-panel">
 			<h2>Connected apps</h2>
-			<?php $list = WMC_Connections::all(); ?>
 			<p id="wmc-none"<?php echo $list ? ' hidden' : ''; ?>>No app is connected yet.</p>
 			<?php if ( $list ) : ?>
 			<table class="wmc-table">
@@ -335,12 +358,13 @@ class WMC_Admin {
 	//  Tools
 	// ------------------------------------------------------------------
 
-	/** group => heading => switches */
+	/** group => heading => array( icon, rows ) */
 	private static function groups() {
 		if ( function_exists( 'wp_get_abilities' ) ) {
 			wp_get_abilities(); // Core registers abilities on first use, and the switches list their names.
 		}
-		$groups = array_fill_keys( array_keys( self::GROUPS ), array() );
+		$tools    = WMC_Tool::tools_by_switch();
+		$groups   = array_fill_keys( array_keys( self::GROUPS ), array() );
 		$sections = WMC_Settings::get_sections();
 		$order    = array_flip( array_keys( self::PLACES ) );
 		usort(
@@ -352,82 +376,140 @@ class WMC_Admin {
 		foreach ( $sections as $section ) {
 			$place = self::PLACES[ $section['id'] ] ?? array( $section['group'] ?? 'site', $section['title'] );
 			foreach ( $section['abilities'] as $row ) {
-				$row['on']                          = WMC_Settings::is_ability_enabled( $row['key'][0], $row['key'][1] );
+				$row['on']    = WMC_Settings::is_ability_enabled( $row['key'][0], $row['key'][1] );
+				$row['tools'] = $tools[ implode( '.', $row['key'] ) ] ?? array();
+
 				$groups[ $place[0] ][ $place[1] ][] = $row;
 			}
 		}
 		return array_filter( $groups );
 	}
 
+	/** Returns array( all, enabled ). */
+	private static function count_tools( array $groups ) {
+		$total = 0;
+		$on    = 0;
+		foreach ( $groups as $headings ) {
+			foreach ( $headings as $rows ) {
+				foreach ( $rows as $row ) {
+					$total += count( $row['tools'] );
+					$on    += $row['on'] ? count( $row['tools'] ) : 0;
+				}
+			}
+		}
+		return array( $total, $on );
+	}
+
+	/** "wmc/get-posts · create-post": the prefix is only repeated when it changes. */
+	private static function tool_names( array $names ) {
+		$out  = array();
+		$last = '';
+		foreach ( $names as $name ) {
+			list( $prefix, $short ) = explode( '/', $name, 2 );
+			$out[] = $prefix === $last ? $short : $name;
+			$last  = $prefix;
+		}
+		return implode( ' · ', $out );
+	}
+
 	private static function tab_tools() {
 		$groups = self::groups();
 		$badges = array(
-			'read'     => 'Reads',
-			'write'    => 'Changes',
-			'moderate' => 'Changes',
-			'danger'   => 'Powerful',
+			'read'     => 'READ-ONLY',
+			'write'    => 'WRITE',
+			'moderate' => 'MODERATE',
+			'danger'   => 'DESTRUCTIVE',
 		);
+		list( $total, $on ) = self::count_tools( $groups );
 		?>
+		<div class="wmc-stats">
+			<?php
+			self::stat( 'admin-tools', 'indigo', $total, 'Total tools' );
+			self::stat( 'yes', 'green', $on, 'Enabled', 'wmc-stat-on' );
+			self::stat( 'no-alt', 'red', $total - $on, 'Disabled', 'wmc-stat-off' );
+			self::stat( 'category', 'amber', count( $groups ), 'Groups' );
+			?>
+		</div>
+
 		<form method="post" action="options.php" id="wmc-tools">
 			<?php settings_fields( 'wmc_settings' ); ?>
 			<input type="hidden" name="wmc_abilities_config[_schema]" value="2">
 
-			<section class="wmc-panel">
-				<h2>What may AI apps do here?</h2>
-				<div class="wmc-presets" role="group" aria-label="Ready-made choices">
-					<button type="button" data-wmc-preset="read"><strong>Only read</strong><small>Look at everything, change nothing</small></button>
-					<button type="button" data-wmc-preset="everyday"><strong>Everyday work</strong><small>Content, design, SEO, store and settings. Recommended</small></button>
-					<button type="button" data-wmc-preset="full"><strong>Full control</strong><small>Also code, files, database and installs</small></button>
-				</div>
-				<p class="wmc-soft">These set the switches below. You can still change single ones.</p>
-			</section>
+			<div class="wmc-presets" role="group" aria-label="Ready-made choices">
+				<button type="button" data-wmc-preset="read"><strong>Only read</strong><small>Look at everything, change nothing</small></button>
+				<button type="button" data-wmc-preset="everyday"><strong>Everyday work</strong><small>Content, design, SEO, store. Recommended</small></button>
+				<button type="button" data-wmc-preset="full"><strong>Full control</strong><small>Also code, files, database and installs</small></button>
+			</div>
 
-			<div class="wmc-filter">
+			<div class="wmc-toolbar">
 				<label class="screen-reader-text" for="wmc-search">Search tools</label>
 				<input type="search" id="wmc-search" placeholder="Search tools, such as menu or refund">
-				<div class="wmc-chips" role="group" aria-label="Show group">
-					<button type="button" data-wmc-group="" aria-pressed="true">All</button>
-					<?php foreach ( array_keys( $groups ) as $group ) : ?>
-						<button type="button" data-wmc-group="<?php echo esc_attr( $group ); ?>" aria-pressed="false"><?php echo esc_html( self::GROUPS[ $group ] ); ?></button>
-					<?php endforeach; ?>
+				<div class="wmc-row">
+					<button type="button" class="wmc-ghost" data-wmc-all="1">Enable all</button>
+					<button type="button" class="wmc-ghost" data-wmc-all="0">Disable all</button>
+					<button type="submit" class="button button-primary">Save changes</button>
 				</div>
 			</div>
 
-			<?php foreach ( $groups as $group => $headings ) : ?>
-				<section class="wmc-panel wmc-group" data-group="<?php echo esc_attr( $group ); ?>">
-					<h2><?php echo esc_html( self::GROUPS[ $group ] ); ?> <span class="wmc-count"></span></h2>
+			<?php
+			$first = true;
+			foreach ( $groups as $group => $headings ) :
+				$title = self::GROUPS[ $group ][0];
+				?>
+				<section class="wmc-group" data-group="<?php echo esc_attr( $group ); ?>">
+					<div class="wmc-group-head">
+						<h2><button type="button" class="wmc-fold" aria-expanded="<?php echo $first ? 'true' : 'false'; ?>" aria-controls="wmc-g-<?php echo esc_attr( $group ); ?>"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><span class="wmc-emoji" aria-hidden="true"><?php echo esc_html( self::GROUPS[ $group ][1] ); ?></span><?php echo esc_html( $title ); ?></button> <span class="wmc-count"></span></h2>
+						<div class="wmc-row">
+							<button type="button" class="wmc-mini" data-wmc-set="1">Enable all<span class="screen-reader-text"> in <?php echo esc_html( $title ); ?></span></button>
+							<button type="button" class="wmc-mini" data-wmc-set="0">Disable all<span class="screen-reader-text"> in <?php echo esc_html( $title ); ?></span></button>
+						</div>
+					</div>
+					<div class="wmc-group-body" id="wmc-g-<?php echo esc_attr( $group ); ?>"<?php echo $first ? '' : ' hidden'; ?>>
 					<?php foreach ( $headings as $heading => $rows ) : ?>
 						<div class="wmc-block">
-							<h3><?php echo esc_html( $heading ); ?></h3>
-							<ul class="wmc-switches">
+							<div class="wmc-block-head">
+								<h3><?php echo esc_html( $heading ); ?> <span class="wmc-count"></span></h3>
+								<?php if ( count( $rows ) > 1 ) : ?>
+								<div class="wmc-links">
+									<button type="button" data-wmc-set="1">All<span class="screen-reader-text"> on: <?php echo esc_html( $heading ); ?></span></button>
+									<button type="button" data-wmc-set="0">None<span class="screen-reader-text"> on: <?php echo esc_html( $heading ); ?></span></button>
+								</div>
+								<?php endif; ?>
+							</div>
+							<ul class="wmc-cards">
 							<?php
 							foreach ( $rows as $row ) :
-								$name = 'wmc_abilities_config[' . $row['key'][0] . '][' . $row['key'][1] . ']';
-								$id   = 'wmc_' . $row['key'][0] . '_' . $row['key'][1];
+								$name  = 'wmc_abilities_config[' . $row['key'][0] . '][' . $row['key'][1] . ']';
+								$id    = 'wmc_' . $row['key'][0] . '_' . $row['key'][1];
+								$names = $row['tools'] ? self::tool_names( $row['tools'] ) : $row['slug'];
 								?>
-								<li data-badge="<?php echo esc_attr( $row['badge'] ); ?>" data-default="<?php echo (int) ( $row['default'] ?? 1 ); ?>">
-									<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="0">
-									<input type="checkbox" class="wmc-switch" role="switch" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="1" aria-describedby="<?php echo esc_attr( $id ); ?>_d"<?php checked( $row['on'] ); ?>>
-									<div>
+								<li class="wmc-card" data-badge="<?php echo esc_attr( $row['badge'] ); ?>" data-default="<?php echo (int) ( $row['default'] ?? 1 ); ?>" data-tools="<?php echo count( $row['tools'] ); ?>">
+									<div class="wmc-card-top">
+										<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="0">
+										<input type="checkbox" class="wmc-switch" role="switch" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="1" aria-describedby="<?php echo esc_attr( $id ); ?>_d"<?php checked( $row['on'] ); ?>>
 										<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $row['label'] ); ?></label>
-										<span class="wmc-badge wmc-badge-<?php echo esc_attr( $row['badge'] ); ?>"><?php echo esc_html( $badges[ $row['badge'] ] ?? 'Changes' ); ?></span>
-										<p id="<?php echo esc_attr( $id ); ?>_d"><?php echo esc_html( $row['desc'] ); ?></p>
-										<?php if ( '' !== $row['slug'] ) : ?>
-											<details><summary>Tool names</summary><code><?php echo esc_html( $row['slug'] ); ?></code></details>
-										<?php endif; ?>
+										<span class="wmc-badge wmc-badge-<?php echo esc_attr( $row['badge'] ); ?>"><?php echo esc_html( $badges[ $row['badge'] ] ?? 'WRITE' ); ?></span>
 									</div>
+									<p id="<?php echo esc_attr( $id ); ?>_d"><?php echo esc_html( $row['desc'] ); ?></p>
+									<?php if ( '' !== $names ) : ?>
+										<code title="<?php echo esc_attr( $names ); ?>"><?php echo esc_html( $names ); ?></code>
+									<?php endif; ?>
 								</li>
 							<?php endforeach; ?>
 							</ul>
 						</div>
 					<?php endforeach; ?>
+					</div>
 				</section>
-			<?php endforeach; ?>
-			<p id="wmc-nothing" hidden>No tool matches. Try another word.</p>
+				<?php
+				$first = false;
+			endforeach;
+			?>
+			<p class="wmc-panel" id="wmc-nothing" hidden>No tool matches. Try another word.</p>
 
-			<div class="wmc-save">
-				<button type="submit" class="button button-primary">Save changes</button>
+			<div class="wmc-save" id="wmc-save" hidden>
 				<span id="wmc-unsaved" role="status"></span>
+				<button type="submit" class="button button-primary">Save changes</button>
 			</div>
 		</form>
 		<?php

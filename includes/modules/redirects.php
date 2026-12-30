@@ -17,6 +17,8 @@ class WMC_Module_Redirects {
 	public static function info() {
 		return array(
 			'title'   => 'Redirects and missing pages',
+			'icon'   => 'randomize',
+			'colour' => 'indigo',
 			'desc'    => 'Sends old addresses to new ones, and lists addresses visitors asked for that do not exist.',
 			'default' => 1, // Both worked without a switch before 3.15.
 			'note'    => defined( 'RANK_MATH_VERSION' ) ? 'Rank Math has its own redirects. Use one of the two for each address.' : '',

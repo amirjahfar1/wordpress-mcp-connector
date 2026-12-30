@@ -53,6 +53,7 @@ class WMC_RankMath {
 	public static function init() {
 		add_action( 'wmc_register_tools', array( self::class, 'register_tools' ) );
 		add_filter( 'wmc_settings_sections', array( self::class, 'settings_section' ) );
+		add_filter( 'wmc_tool_switch', array( self::class, 'tool_switch' ), 10, 2 );
 		add_filter( 'wp_register_ability_args', array( self::class, 'filter_ability_args' ), 20, 2 );
 	}
 
@@ -107,6 +108,17 @@ class WMC_RankMath {
 	// ------------------------------------------------------------------
 	//  Abilities registered elsewhere
 	// ------------------------------------------------------------------
+
+	/** Which switch decides about a tool while this SEO plugin is active. For the list on the settings page. */
+	public static function tool_switch( $switch, $name ) {
+		if ( ! self::active() ) {
+			return $switch;
+		}
+		if ( 0 === strpos( $name, 'rank-math/' ) ) {
+			return self::RESOURCE . '.' . self::rankmath_operation( $name );
+		}
+		return in_array( $name, array( 'wmc/bulk-set-focus-keywords', 'wmc/bulk-set-robots', 'wmc/bulk-update-seo' ), true ) ? self::RESOURCE . '.bulk' : $switch;
+	}
 
 	public static function filter_ability_args( $args, $name ) {
 		if ( ! self::active() || ! isset( $args['execute_callback'] ) ) {

@@ -576,7 +576,7 @@ The reports work on every site. For writing on Rank Math and Yoast sites the too
 
 - **Dashboard:** connected apps, calls of the last week, latest changes, updates.
 - **Connection:** connect, test and disconnect apps.
-- **Tools:** what AI apps may do. Start from *Only read*, *Everyday work* or *Full control*, then change single switches. Powerful ones ask before they go on.
+- **Tools:** what AI apps may do. Start from *Only read*, *Everyday work* or *Full control*, then switch whole groups or single tools. The boxes on top count what is enabled. Powerful tools ask before they go on.
 - **Modules:** redirects and missing pages, smaller images, SVG uploads, header and footer code.
 - **Activity:** every call, what it changed, and **Undo**.
 

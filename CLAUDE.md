@@ -12,7 +12,7 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 | `includes/import-abilities.php` | Product import abilities |
 | `includes/seo-abilities.php` | SEO abilities (meta, OG, schema, sitemap, robots, reports) |
 | `includes/settings.php` | The enable/disable switches and their defaults |
-| `includes/admin/` | The page in wp-admin (tabs, CSS, JS). New sections of switches get a place in `WMC_Admin::PLACES`, or `'group'` in `WMC_Tool::module()` |
+| `includes/admin/` | The page in wp-admin (tabs, CSS, JS). New sections of switches get a place in `WMC_Admin::PLACES`, or `'group'` in `WMC_Tool::module()`. A tool that checks its switch by hand goes into `WMC_Tool::OLD_SWITCHES`, or it is missing from the counts |
 | `includes/class-wmc-connections.php`, `includes/class-wmc-oauth.php` | Connections of AI apps: application passwords and OAuth sign-in |
 | `includes/class-wmc-modules.php`, `includes/modules/` | Site features with their own switch; how to write one is explained at the top of the class |
 | `includes/class-wmc-guard.php` | `WMC_Tool`: guard around every ability, `register()` and `module()` for new ones |

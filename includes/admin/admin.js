@@ -41,13 +41,19 @@
 		yesButton.hidden = !yes;
 		yesButton.textContent = yes || '';
 		$('#wmc-dialog-no').textContent = yes ? 'Cancel' : 'Close';
-		dialog.returnValue = '';
 		if (!dialog.open) { dialog.showModal(); }
 		if (danger) { $('#wmc-dialog-no').focus(); }
 		return new Promise(function (resolve) {
-			yesButton.onclick = function () { dialog.close('yes'); };
-			$('#wmc-dialog-no').onclick = function () { dialog.close(''); };
-			dialog.onclose = function () { resolve(dialog.returnValue === 'yes'); };
+			// Answered by the click itself: browsers may deliver the close event much later.
+			var answer = function (yes) {
+				dialog.onclose = null;
+				if (dialog.open) { dialog.close(); }
+				resolve(yes);
+			};
+			yesButton.onclick = function () { answer(true); };
+			$('#wmc-dialog-no').onclick = function () { answer(false); };
+			// Escape. A late event of the previous question finds the dialog open again and is ignored.
+			dialog.onclose = function () { if (!dialog.open) { answer(false); } };
 		});
 	}
 
@@ -234,7 +240,7 @@
 
 	var tools = $('#wmc-tools');
 	if (tools) {
-		var rows = $$('.wmc-switches li', tools);
+		var rows = $$('.wmc-card', tools);
 		var box = function (row) { return $('.wmc-switch', row); };
 		var wanted = {
 			read: function (row) { return row.dataset.badge === 'read' && row.dataset.default === '1'; },
@@ -244,19 +250,33 @@
 		var initial = rows.map(function (row) { return box(row).checked; });
 		var saving = false;
 		var changed = function () { return rows.filter(function (row, i) { return box(row).checked !== initial[i]; }).length; };
-		var group = '';
+		var count = function (list) {
+			var sum = { all: 0, on: 0 };
+			list.forEach(function (row) {
+				var tools = Number(row.dataset.tools);
+				sum.all += tools;
+				if (box(row).checked) { sum.on += tools; }
+			});
+			return sum;
+		};
 
 		var refresh = function () {
-			$$('.wmc-group', tools).forEach(function (section) {
-				var all = $$('.wmc-switch', section);
-				$('.wmc-count', section).textContent = all.filter(function (input) { return input.checked; }).length + ' of ' + all.length + ' on';
+			rows.forEach(function (row) { row.classList.toggle('is-off', !box(row).checked); });
+			$$('.wmc-group, .wmc-block', tools).forEach(function (part) {
+				var sum = count($$('.wmc-card', part));
+				$('.wmc-count', part).textContent = sum.on + '/' + sum.all;
+				$('.wmc-count', part).title = sum.on + ' of ' + sum.all + ' tools enabled';
 			});
+			var all = count(rows);
+			$('#wmc-stat-on').textContent = all.on;
+			$('#wmc-stat-off').textContent = all.all - all.on;
 			$$('[data-wmc-preset]', tools).forEach(function (button) {
 				var match = rows.every(function (row) { return box(row).checked === wanted[button.dataset.wmcPreset](row); });
 				button.setAttribute('aria-pressed', match ? 'true' : 'false');
 			});
-			var count = changed();
-			$('#wmc-unsaved').textContent = count ? count + (count === 1 ? ' change' : ' changes') + ' not saved yet' : '';
+			var open = changed();
+			$('#wmc-save').hidden = !open;
+			$('#wmc-unsaved').textContent = open ? open + (open === 1 ? ' switch' : ' switches') + ' changed, not saved yet' : '';
 		};
 
 		/** Asks before powerful switches that are normally off go on. */
@@ -272,7 +292,7 @@
 		var powerful = function (row) { return row.dataset.badge === 'danger' && row.dataset.default === '0'; };
 
 		tools.addEventListener('change', function (event) {
-			var row = event.target.closest('.wmc-switches li');
+			var row = event.target.closest('.wmc-card');
 			if (!row) { return; }
 			if (event.target.checked && powerful(row)) {
 				event.target.checked = false; // Off until the answer is yes.
@@ -281,29 +301,58 @@
 			refresh();
 		});
 
-		$$('[data-wmc-preset]', tools).forEach(function (button) {
+		/** Sets every row of a list; asks first when that switches powerful ones on. */
+		var setAll = function (list, want) {
+			confirmPowerful(list.filter(function (row) { return want(row) && powerful(row) && !box(row).checked; })).then(function (yes) {
+				if (!yes) { return; }
+				list.forEach(function (row) { box(row).checked = want(row); });
+				refresh();
+				say($('#wmc-stat-on').textContent + ' tools enabled');
+			});
+		};
+		tools.addEventListener('click', function (event) {
+			var button = event.target.closest('[data-wmc-preset], [data-wmc-all], [data-wmc-set]');
+			if (!button) { return; }
+			if (button.dataset.wmcPreset) { setAll(rows, wanted[button.dataset.wmcPreset]); return; }
+			var on = (button.dataset.wmcAll || button.dataset.wmcSet) === '1';
+			// During a search only the rows that are shown change.
+			var part = button.dataset.wmcAll ? tools : button.closest('.wmc-block') || button.closest('.wmc-group');
+			setAll($$('.wmc-card', part).filter(function (row) { return !row.hidden; }), function () { return on; });
+		});
+
+		/* Groups fold. What is open is remembered in this browser. */
+		var KEY = 'wmcOpenGroups';
+		var folds = $$('.wmc-fold', tools);
+		var fold = function (button, open) {
+			button.setAttribute('aria-expanded', open ? 'true' : 'false');
+			document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+		};
+		var isOpen = function (button) { return button.getAttribute('aria-expanded') === 'true'; };
+		var saved = null;
+		try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }
+		if (Array.isArray(saved)) { folds.forEach(function (button) { fold(button, saved.indexOf(button.getAttribute('aria-controls')) >= 0); }); }
+		folds.forEach(function (button) {
 			button.addEventListener('click', function () {
-				var want = wanted[button.dataset.wmcPreset];
-				confirmPowerful(rows.filter(function (row) { return want(row) && powerful(row) && !box(row).checked; })).then(function (yes) {
-					if (!yes) { return; }
-					rows.forEach(function (row) { box(row).checked = want(row); });
-					refresh();
-				});
+				fold(button, !isOpen(button));
+				if ($('#wmc-search').value) { return; }
+				try { localStorage.setItem(KEY, JSON.stringify(folds.filter(isOpen).map(function (one) { return one.getAttribute('aria-controls'); }))); } catch (e) { /* Private window. */ }
 			});
 		});
 
+		var before = null;
 		var filter = function () {
 			var words = $('#wmc-search').value.toLowerCase().split(/\s+/).filter(Boolean);
 			var any = false;
+			if (words.length && !before) { before = folds.map(isOpen); }
 			$$('.wmc-group', tools).forEach(function (section) {
-				var inGroup = !group || section.dataset.group === group;
+				var name = $('.wmc-fold', section).textContent.toLowerCase();
 				var sectionHit = false;
 				$$('.wmc-block', section).forEach(function (block) {
-					var heading = $('h3', block).textContent.toLowerCase();
+					var heading = name + ' ' + $('h3', block).textContent.toLowerCase();
 					var blockHit = false;
-					$$('li', block).forEach(function (row) {
+					$$('.wmc-card', block).forEach(function (row) {
 						var text = heading + ' ' + row.textContent.toLowerCase();
-						var hit = inGroup && words.every(function (word) { return text.indexOf(word) >= 0; });
+						var hit = words.every(function (word) { return text.indexOf(word) >= 0; });
 						row.hidden = !hit;
 						blockHit = blockHit || hit;
 					});
@@ -311,19 +360,17 @@
 					sectionHit = sectionHit || blockHit;
 				});
 				section.hidden = !sectionHit;
+				if (words.length && sectionHit) { fold($('.wmc-fold', section), true); }
 				any = any || sectionHit;
 			});
+			if (!words.length && before) {
+				folds.forEach(function (button, i) { fold(button, before[i]); });
+				before = null;
+			}
 			$('#wmc-nothing').hidden = any;
 		};
 		$('#wmc-search').addEventListener('input', filter);
 		$('#wmc-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); } });
-		$$('[data-wmc-group]', tools).forEach(function (button) {
-			button.addEventListener('click', function () {
-				group = button.dataset.wmcGroup;
-				$$('[data-wmc-group]', tools).forEach(function (other) { other.setAttribute('aria-pressed', other === button ? 'true' : 'false'); });
-				filter();
-			});
-		});
 
 		tools.addEventListener('submit', function () { saving = true; });
 		window.addEventListener('beforeunload', function (event) { if (!saving && changed()) { event.preventDefault(); } });

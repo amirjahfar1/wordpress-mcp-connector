@@ -16,6 +16,8 @@ class WMC_Module_Images {
 	public static function info() {
 		return array(
 			'title'  => 'Smaller images',
+			'icon'   => 'format-image',
+			'colour' => 'green',
 			'desc'   => 'Keeps a WebP copy of every JPEG and PNG and shows it on your pages, which then load faster. The original files are not touched.',
 			'note'   => self::supported() ? '' : 'This server cannot make WebP images. Ask your host to add WebP to the PHP extension GD or Imagick.',
 			'fields' => array(

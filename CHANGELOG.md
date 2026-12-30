@@ -2,6 +2,20 @@
 
 ---
 
+## [3.15.1] - 2026-12-31
+
+### Changed
+- The admin page has the look of 3.11 again (white cards, number boxes, coloured labels), on all five tabs.
+- **Tools** shows how many tools exist, are enabled and are disabled, counted per tool and updated while you switch.
+- Every group has **Enable all** and **Disable all**; so has the whole list, and each part of a group has All and None. Powerful tools still ask first. During a search only the tools shown are changed.
+- Groups fold, and the browser remembers which ones are open.
+- Each card lists the exact names of its tools.
+
+### Fixed
+- After "Switch on" in the question about powerful tools, the switches could change a moment late and mix with the next click.
+
+---
+
 ## [3.15.0] - 2026-12-31
 
 Tested on WordPress 7.2 with PHP 8.2 and MySQL 8.4, with Elementor, WooCommerce and Yoast SEO; Contact Form 7 6.2.6 on PHP 8.4. The sign-in was completed with Claude Code. Not tested with claude.ai (needs a public site), on a live site, on multisite or on PHP 7.4.

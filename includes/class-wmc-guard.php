@@ -68,6 +68,78 @@ class WMC_Tool {
 		return $sections;
 	}
 
+	/** Older tools that check their switch inside their own code. Only used to list and count them. */
+	const OLD_SWITCHES = array(
+		'posts.create'          => 'create-post',
+		'posts.update'          => 'update-post',
+		'posts.delete'          => 'delete-post',
+		'pages.create'          => 'create-page',
+		'pages.update'          => 'update-page',
+		'pages.delete'          => 'delete-page',
+		'categories.write'      => 'create-category update-category delete-category',
+		'tags.write'            => 'create-tag update-tag delete-tag',
+		'media.read'            => 'get-media-details get-media-without-alt search-media',
+		'media.write'           => 'create-media update-media delete-media bulk-update-media bulk-delete-media',
+		'comments.moderate'     => 'moderate-comment',
+		'comments.delete'       => 'delete-comment',
+		'users.write'           => 'create-user update-user delete-user',
+		'settings.read'         => 'get-options',
+		'settings.write'        => 'update-option',
+		'menus.read'            => 'get-menus',
+		'menus.write'           => 'create-menu delete-menu',
+		'widgets.read'          => 'get-sidebars',
+		'widgets.write'         => 'update-widget-option',
+		'themes.read'           => 'get-themes get-theme-mods',
+		'themes.write'          => 'activate-theme update-theme-mod',
+		'seo.read'              => 'get-post-seo-meta get-page-seo-meta',
+		'seo.write'             => 'update-post-seo-meta update-page-seo-meta',
+		'plugins.read'          => 'get-plugins',
+		'plugins.write'         => 'activate-plugin deactivate-plugin',
+		'roles.read'            => 'get-roles',
+		'roles.write'           => 'assign-role',
+		'woocommerce.read'      => 'get-woo-products get-woo-orders get-woo-customers',
+		'woocommerce.write'     => 'create-woo-product update-woo-product update-woo-order-status',
+		'system.read'           => 'get-site-health get-cron-jobs',
+		'system.write'          => 'clear-cache',
+		'permalinks.read'       => 'get-permalink-structure get-post-slug check-slug-availability get-category-slug',
+		'permalinks.write'      => 'set-permalink-structure flush-rewrite-rules set-post-slug set-category-slug',
+		'seo_adv.meta'          => 'detect-seo-setup get-post-seo set-post-seo get-seo-audit',
+		'seo_adv.term_meta'     => 'get-term-seo set-term-seo',
+		'seo_adv.social'        => 'set-open-graph set-twitter-card',
+		'seo_adv.schema'        => 'add-schema-markup get-schema-markup',
+		'seo_adv.sitemap'       => 'get-sitemap-urls ping-search-engines exclude-from-sitemap',
+		'seo_adv.canonical'     => 'set-canonical-url',
+		'seo_adv.keywords'      => 'set-focus-keyword bulk-set-focus-keywords',
+		'seo_adv.robots'        => 'set-post-robots bulk-set-robots',
+		'seo_adv.reports'       => 'seo-overview-report posts-missing-seo',
+		'seo_settings.general'  => 'seo-update-settings',
+	);
+
+	/** Tools of this site by the switch that turns them on and off: "resource.operation" => names. */
+	public static function tools_by_switch() {
+		$old = array();
+		foreach ( self::OLD_SWITCHES as $switch => $names ) {
+			foreach ( explode( ' ', $names ) as $name ) {
+				$old[ 'wmc/' . $name ] = $switch;
+			}
+		}
+		foreach ( self::$toggle_names as $switch => $names ) {
+			$old = array_fill_keys( $names, $switch ) + $old;
+		}
+		$list = array();
+		foreach ( function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : array() as $ability ) {
+			$name   = $ability->get_name();
+			$mapped = $old[ $name ] ?? self::toggle_for( $name );
+			$switch = is_array( $mapped ) ? implode( '.', $mapped ) : $mapped;
+			// The SEO plugin's own switches go first, as they do when the tool runs.
+			$switch = apply_filters( 'wmc_tool_switch', $switch, $name );
+			if ( $switch ) {
+				$list[ $switch ][] = $name;
+			}
+		}
+		return $list;
+	}
+
 	/** System prompt text of all modules, with the names of their abilities. */
 	public static function prompt() {
 		if ( function_exists( 'wp_get_abilities' ) && did_action( 'init' ) ) {

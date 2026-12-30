@@ -24,6 +24,8 @@ class WMC_Module_Svg {
 	public static function info() {
 		return array(
 			'title'  => 'SVG uploads',
+			'icon'   => 'art',
+			'colour' => 'amber',
 			'desc'   => 'Allows logos and icons as SVG in the media library. Scripts and links to other sites are removed from every file.',
 			'fields' => array(
 				'everyone' => array( 'label' => 'Also allow authors and editors', 'type' => 'checkbox', 'default' => 0, 'help' => 'Otherwise only administrators can upload SVG files.' ),

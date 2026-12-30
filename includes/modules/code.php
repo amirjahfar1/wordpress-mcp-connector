@@ -12,6 +12,8 @@ class WMC_Module_Code {
 	public static function info() {
 		return array(
 			'title'  => 'Header and footer code',
+			'icon'   => 'editor-code',
+			'colour' => 'red',
 			'desc'   => 'Adds code such as Google Analytics, Tag Manager or a chat widget to every page. It stays when you change the theme.',
 			'fields' => array(
 				'head'        => array( 'label' => 'In the head', 'type' => 'code', 'default' => '', 'help' => 'Printed before </head>. Analytics usually goes here.' ),

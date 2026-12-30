@@ -82,6 +82,7 @@ class WMC_Yoast {
 	public static function init() {
 		add_action( 'wmc_register_tools', array( self::class, 'register_tools' ) );
 		add_filter( 'wmc_settings_sections', array( self::class, 'settings_section' ) );
+		add_filter( 'wmc_tool_switch', array( self::class, 'tool_switch' ), 10, 2 );
 		add_filter( 'wp_register_ability_args', array( self::class, 'filter_ability_args' ), 20, 2 );
 	}
 
@@ -128,6 +129,17 @@ class WMC_Yoast {
 	// ------------------------------------------------------------------
 	//  Abilities registered elsewhere
 	// ------------------------------------------------------------------
+
+	/** Which switch decides about a tool while this SEO plugin is active. For the list on the settings page. */
+	public static function tool_switch( $switch, $name ) {
+		if ( ! self::active() ) {
+			return $switch;
+		}
+		if ( 0 === strpos( $name, 'yoast-seo/' ) ) {
+			return self::RESOURCE . '.' . self::yoast_operation( $name );
+		}
+		return isset( self::GENERIC_BULK[ $name ] ) ? self::RESOURCE . '.bulk' : $switch;
+	}
 
 	public static function filter_ability_args( $args, $name ) {
 		if ( ! self::active() || ! isset( $args['execute_callback'] ) ) {

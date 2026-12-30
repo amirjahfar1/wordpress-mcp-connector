@@ -3,7 +3,7 @@
  * Modules: extra features of the site itself, each with its own on/off switch.
  *
  * A module is a class with
- *  - info(): title, desc, default (0|1), note (optional), fields: key => array( label, type, default, help, max )
+ *  - info(): title, desc, default (0|1), note, icon (dashicon) and colour (indigo|green|amber|red) (optional), fields: key => array( label, type, default, help, max )
  *  - boot(): adds its hooks; only called while the module is on
  *  - panel(): optional, more of its page below the settings
  *  - save( $settings ): optional, checks settings before they are stored; may return WP_Error
@@ -40,7 +40,7 @@ class WMC_Modules {
 	}
 
 	private static function info( $id ) {
-		return call_user_func( array( self::LIST[ $id ], 'info' ) ) + array( 'default' => 0, 'fields' => array(), 'note' => '' );
+		return call_user_func( array( self::LIST[ $id ], 'info' ) ) + array( 'default' => 0, 'fields' => array(), 'note' => '', 'icon' => 'admin-plugins', 'colour' => 'indigo' );
 	}
 
 	public static function on( $id ) {
@@ -148,22 +148,20 @@ class WMC_Modules {
 			return;
 		}
 		?>
-		<section class="wmc-panel">
-			<h2>Extra features for this site</h2>
-			<div class="wmc-modules">
-			<?php foreach ( array_keys( self::LIST ) as $id ) : ?>
-				<?php $info = self::info( $id ); ?>
-				<div class="wmc-module">
+		<div class="wmc-modules">
+		<?php foreach ( array_keys( self::LIST ) as $id ) : ?>
+			<?php $info = self::info( $id ); ?>
+			<section class="wmc-module">
+				<div class="wmc-module-head">
+					<span class="wmc-stat-icon wmc-<?php echo esc_attr( $info['colour'] ); ?>"><span class="dashicons dashicons-<?php echo esc_attr( $info['icon'] ); ?>" aria-hidden="true"></span></span>
+					<h2><?php echo esc_html( $info['title'] ); ?></h2>
 					<?php self::switch_form( $id, $info['title'], false ); ?>
-					<div>
-						<h3><?php echo esc_html( $info['title'] ); ?></h3>
-						<p class="wmc-soft"><?php echo esc_html( $info['desc'] ); ?></p>
-						<p><a href="<?php echo esc_url( WMC_Admin::url( 'modules', array( 'module' => $id ) ) ); ?>">Open<span class="screen-reader-text"> <?php echo esc_html( $info['title'] ); ?></span></a></p>
-					</div>
 				</div>
-			<?php endforeach; ?>
-			</div>
-		</section>
+				<p><?php echo esc_html( $info['desc'] ); ?></p>
+				<p><a class="wmc-ghost" href="<?php echo esc_url( WMC_Admin::url( 'modules', array( 'module' => $id ) ) ); ?>">Open<span class="screen-reader-text"> <?php echo esc_html( $info['title'] ); ?></span></a></p>
+			</section>
+		<?php endforeach; ?>
+		</div>
 		<?php
 	}
 
