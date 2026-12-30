@@ -5,7 +5,7 @@ description: Find, create, edit, schedule, copy and delete WordPress posts, page
 
 # WordPress content editing
 
-All names below are abilities: run them with `mcp-adapter-execute-ability`, and call `mcp-adapter-get-ability-info` before the first use of each. Unknown parameters are rejected. A disabled ability means the site owner turned it off: ask, do not use another route.
+Names like `wmc/save-post` are abilities: run them with `mcp-adapter-execute-ability`. Parameters: `wmc-find-tools` or `mcp-adapter-get-ability-info`. A disabled ability was turned off by the site owner: ask, do not take another route.
 
 ## Before any edit: `wmc/inspect-post`
 
@@ -43,7 +43,7 @@ Send `post_id` or `url`. Follow its `edit_with`:
 
 | To | Use |
 |---|---|
-| Change the URL | `wmc/set-post-slug`, plus a redirect (`slug-permalink-audit` skill) |
+| Change the URL | `wmc/set-post-slug`, plus a redirect (`wordpress-seo` skill, references/slugs.md) |
 | Upload a file | `wmc/create-media` with `url`, or `data` (base64) and `filename`. Give images `alt_text` |
 | Featured image, new upload | the same with `post_id` and `set_as_featured: true` |
 | Featured image from the library | `wmc/set-featured-image`. Product gallery: `wmc/set-woo-product-image` |
@@ -52,7 +52,7 @@ Send `post_id` or `url`. Follow its `edit_with`:
 | Custom and ACF fields | `wmc/get-post-meta`, then `wmc/update-post-meta`. Never for SEO or builder fields. `(hidden)` stands for a key or password: never write it back |
 | Categories, tags, custom taxonomies | `wmc/get-terms`, `wmc/save-term`, `wmc/delete-term`. For a post: `wmc/set-post-terms`; its `mode` `add` keeps the existing ones |
 | Comments | `wmc/get-comments` (`status` `hold`, `approve`, `spam`), `wmc/moderate-comment` with `status` `approve`, `unapprove`, `spam` or `trash` |
-| SEO title and description | `rankmath-seo` or `yoast-seo` skill |
+| SEO title and description | `wordpress-seo` skill |
 
 ## Deleting
 

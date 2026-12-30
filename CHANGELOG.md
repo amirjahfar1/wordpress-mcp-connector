@@ -2,6 +2,22 @@
 
 ---
 
+## [3.16.0] - 2026-12-31
+
+AI clients load only what the task needs. Measured on a site with Elementor and WooCommerce: instructions on connect 17,452 to about 1,400 characters, the list of all abilities 115,386 to about 11,300.
+
+### Added
+- `wmc/find-tools`: describe a task, get the abilities that fit with parameters and advice. Offered to clients as a tool of its own.
+- `wmc/get-guide`: the skills of this plugin, one file at a time, for every client. Before, only those who copied the folders could use them.
+
+### Changed
+- **Skills:** 23 became 7. The 15 SEO skills are one, `wordpress-seo`, with a reference file per task; `site-maintenance`, `woocommerce-store-management` and `elementor-page-building` have reference files too. If you copied the old folders, replace them.
+- The instructions sent on connect stay below 2,000 characters. Some clients cut off the rest, so most of the old ones never arrived.
+- `mcp-adapter-discover-abilities` returns names by group instead of every description.
+- **Claude Desktop, local** is the first choice on the Connection tab.
+
+---
+
 ## [3.15.1] - 2026-12-31
 
 ### Changed

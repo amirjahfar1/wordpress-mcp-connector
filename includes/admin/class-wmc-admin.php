@@ -249,11 +249,11 @@ class WMC_Admin {
 			}
 		);
 		$apps           = array(
+			'desktop' => array( 'Claude Desktop, local', 'And other apps, with Node.js' ),
 			'claude'  => array( 'Claude', 'Website, desktop and phone' ),
 			'code'    => array( 'Claude Code', 'One command' ),
 			'cursor'  => array( 'Cursor', 'Config file' ),
 			'vscode'  => array( 'VS Code', 'Config file' ),
-			'desktop' => array( 'Claude Desktop, local', 'And other apps, with Node.js' ),
 		);
 		?>
 		<?php $list = WMC_Connections::all(); ?>
@@ -267,7 +267,7 @@ class WMC_Admin {
 			<fieldset class="wmc-apps">
 				<legend>Which app do you use?</legend>
 				<?php foreach ( $apps as $id => $app ) : ?>
-					<label><input type="radio" name="wmc-app" value="<?php echo esc_attr( $id ); ?>"<?php checked( ( $signin_problem || $local ) ? 'code' : 'claude', $id ); ?>><span><strong><?php echo esc_html( $app[0] ); ?></strong><small><?php echo esc_html( $app[1] ); ?></small></span></label>
+					<label><input type="radio" name="wmc-app" value="<?php echo esc_attr( $id ); ?>"<?php checked( 'desktop', $id ); ?>><span><strong><?php echo esc_html( $app[0] ); ?></strong><small><?php echo esc_html( $app[1] ); ?></small></span></label>
 				<?php endforeach; ?>
 			</fieldset>
 

@@ -5,7 +5,9 @@ description: See what was changed on a WordPress site through this connection an
 
 # Undo and activity
 
-All names below are abilities: run them with `mcp-adapter-execute-ability`. They cover changes made through this connection in the last 30 days, not edits made in wp-admin.
+Names like `wmc/save-post` are abilities: run them with `mcp-adapter-execute-ability`. Parameters: `wmc-find-tools` or `mcp-adapter-get-ability-info`. A disabled ability was turned off by the site owner: ask, do not take another route.
+
+This covers changes made through this connection in the last 30 days, not edits made in wp-admin.
 
 ## Undo
 

@@ -1,6 +1,6 @@
 # WordPress MCP Connector
 
-A WordPress plugin that gives Claude **275 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
+A WordPress plugin that gives Claude **277 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
@@ -9,6 +9,12 @@ Connects via the [WordPress Abilities API](https://developer.wordpress.org/abili
 ---
 
 New here? The full non-technical walkthrough — including troubleshooting — is in **[SETUP.md](SETUP.md)**. The steps below are the short version.
+
+## What's new in 3.16.0
+
+- **Much lighter for the AI.** It gets short instructions on connect and looks up tools and guides when a task needs them, instead of loading everything at once.
+- **Built-in guides for every app.** The skills below now also reach Claude on the web, Cursor and others by themselves.
+- **7 skills instead of 23**, with separate reference files that are read only when needed.
 
 ## What's new in 3.15.0
 
@@ -70,10 +76,10 @@ Choose your app under **MCP Connector → Connection**:
 
 | App | How it connects |
 |---|---|
+| Claude Desktop for a local site, other apps | A config that uses [Node.js](SETUP.md) |
 | Claude (website, desktop, phone) | Press **Allow sign-in**, copy the address, add it in Claude under **Customize → Connectors → Add custom connector**, sign in and press **Allow**. The site must be reachable from the internet over HTTPS |
 | Claude Code | One command to paste into a terminal |
 | Cursor, VS Code | A few lines for the config file |
-| Claude Desktop for a local site, other apps | A config that uses [Node.js](SETUP.md) |
 
 For everything but Claude's sign-in, give the connection a name and press **Create connection**. The page shows what to paste, once, and tests the connection right away.
 
@@ -120,33 +126,19 @@ Changing a category or product base breaks old links unless they redirect. The A
 
 ## Skills
 
-Skills are step-by-step instructions that chain tools into one workflow. To use them in Claude Code, copy the folders you want from [`skills/`](skills/) into your project's `.claude/skills/` folder.
+Skills are step-by-step instructions for one kind of work. Every connected app can read them with `wmc/get-guide`, so there is nothing to set up. In Claude Code you can also copy the folders from [`skills/`](skills/) to `.claude/skills/`, with their `references` folders.
 
-| Skill | What it does |
+Each skill is a short main file. Details are in `references/` and are read only when the task needs them.
+
+| Skill | What it covers |
 |---|---|
-| [`rankmath-seo`](skills/rankmath-seo/SKILL.md) | Edit SEO on a Rank Math site |
-| [`yoast-seo`](skills/yoast-seo/SKILL.md) | Edit SEO on a Yoast site |
-| [`seo-settings`](skills/seo-settings/SKILL.md) | Verification codes, breadcrumbs, URL bases and other site-wide settings |
-| [`wpbakery-page-editing`](skills/wpbakery-page-editing/SKILL.md) | Edit WPBakery pages safely |
-| [`elementor-page-building`](skills/elementor-page-building/SKILL.md) | Build and edit Elementor pages |
-| [`undo-and-activity`](skills/undo-and-activity/SKILL.md) | See what was changed and undo it |
 | [`wordpress-content-editing`](skills/wordpress-content-editing/SKILL.md) | Posts, pages, images, categories, comments: which tool for which page |
+| [`elementor-page-building`](skills/elementor-page-building/SKILL.md) | New Elementor pages, changes, templates |
+| [`wpbakery-page-editing`](skills/wpbakery-page-editing/SKILL.md) | Edit WPBakery pages safely |
+| [`wordpress-seo`](skills/wordpress-seo/SKILL.md) | Rank Math, Yoast or no SEO plugin: titles, noindex, schema, redirects, slugs, alt text, audits, weekly report |
 | [`woocommerce-store-management`](skills/woocommerce-store-management/SKILL.md) | Products, orders, coupons, reports, import |
-| [`site-maintenance`](skills/site-maintenance/SKILL.md) | Users, plugins, themes, menus, settings, speed, backups, developer tools |
-| [`security-check`](skills/security-check/SKILL.md) | Look for signs of a hack, isolate bad files, basic protection |
-| [`on-page-seo-audit`](skills/on-page-seo-audit/SKILL.md) | Deep SEO audit of a single post/page/product |
-| [`meta-bulk-optimizer`](skills/meta-bulk-optimizer/SKILL.md) | Bulk-generate missing SEO titles/descriptions/keywords |
-| [`duplicate-content-canonical-check`](skills/duplicate-content-canonical-check/SKILL.md) | Find and fix duplicate meta with rewrites or canonical URLs |
-| [`site-wide-seo-health-check`](skills/site-wide-seo-health-check/SKILL.md) | Full-site scan for missing meta, duplicate titles, broken links, 404s, sitemap gaps |
-| [`indexability-audit`](skills/indexability-audit/SKILL.md) | Find pages accidentally blocked by noindex, robots.txt or a canonical, or missing from the sitemap |
-| [`broken-link-redirect-fixer`](skills/broken-link-redirect-fixer/SKILL.md) | Find broken links and 404s and set up 301 redirects |
-| [`slug-permalink-audit`](skills/slug-permalink-audit/SKILL.md) | Flag non-SEO-friendly slugs and fix permalink structure |
-| [`error-log-diagnostics`](skills/error-log-diagnostics/SKILL.md) | Diagnose PHP errors, cron and version problems |
-| [`image-seo-fixer`](skills/image-seo-fixer/SKILL.md) | Add missing alt text and list oversized images |
-| [`schema-markup-builder`](skills/schema-markup-builder/SKILL.md) | Add/verify JSON-LD schema (Article, Product, FAQ, HowTo, etc.) |
-| [`social-preview-optimizer`](skills/social-preview-optimizer/SKILL.md) | Fix Open Graph/Twitter Card previews for social sharing |
-| [`woocommerce-product-seo-optimizer`](skills/woocommerce-product-seo-optimizer/SKILL.md) | SEO audit/fixes for product pages and categories |
-| [`weekly-technical-seo-report`](skills/weekly-technical-seo-report/SKILL.md) | Master skill — chains the others into one prioritized report |
+| [`site-maintenance`](skills/site-maintenance/SKILL.md) | Users, plugins, menus, settings, speed, errors, security check, developer tools |
+| [`undo-and-activity`](skills/undo-and-activity/SKILL.md) | See what was changed and undo it |
 
 ---
 
@@ -154,10 +146,12 @@ Skills are step-by-step instructions that chain tools into one workflow. To use 
 
 Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoast tools appear only when that plugin is active. Run them through `mcp-adapter-execute-ability`; `mcp-adapter-get-ability-info` shows each tool's parameters.
 
-### Start here (1)
+### Start here (3)
 
 | Tool | What it does |
 |---|---|
+| `wmc/find-tools` | Describe a task, get the fitting tools with parameters and advice |
+| `wmc/get-guide` | Read a skill or one of its reference files |
 | `wmc/inspect-post` | Use first before any edit. Takes `post_id` or `url`; returns the editor, where the content is stored, which tool to use, the content and the SEO plugin |
 
 ### Activity and undo (4)

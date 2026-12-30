@@ -26,89 +26,15 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 
 ## New groups of abilities: use a module
 
-Put a new group in its own file and declare it once with `WMC_Tool::module()` (see `includes/activity-abilities.php`), then register each ability with `WMC_Tool::register()` and `'toggle' => array( module_id, operation )`. The settings cards, defaults, enabled check, counts and the system prompt section come from that. The three MANDATORY RULE sections below are then already met; they apply by hand only to the older files.
+Put a new group in its own file and declare it once with `WMC_Tool::module()` (see `includes/activity-abilities.php`), then register each ability with `WMC_Tool::register()` and `'toggle' => array( module_id, operation )`. The settings cards, defaults, enabled check, counts and the advice `wmc/find-tools` gives (`prompt`) come from that. The rules for the older files are then already met.
 
 Always set `readonly` or `destructive`. A toggle with the badge `read` may only hold read-only abilities, because the choice "Only read" switches exactly those on. Changes made through WordPress functions are recorded for undo without extra code. If an ability changes something undo cannot restore (own tables, raw SQL, external services), add its name to `WMC_History::NO_UNDO`.
 
 ---
 
-## MANDATORY RULE — Settings Page Must Always Be Updated
+## Abilities in the older files
 
-**Every time a new ability is added to the plugin, the settings page (`includes/settings.php`) MUST also be updated.**
-
-### What to update in settings.php:
-
-**1. Add the ability to `get_sections()` array**
-
-Each ability needs an entry in the correct section (or a new section if it's a new category):
-
-```php
-array(
-    'id'    => 'section_id',       // unique snake_case ID
-    'title' => 'Section Title',
-    'icon'  => '🔗',
-    'abilities' => array(
-        array(
-            'label' => 'Human readable label',
-            'slug'  => 'wmc/ability-name',          // ability name(s) shown on card
-            'desc'  => 'What this ability does.',
-            'badge' => 'read',                       // read | write | danger | moderate
-            'key'   => array( 'resource', 'operation' ),  // used for enable/disable
-        ),
-    ),
-),
-```
-
-**2. Add the key to `get_default_config()`**
-
-```php
-'resource' => array( 'operation' => 1 ),  // 1 = enabled by default
-```
-
-**3. Give a new section its place** in `WMC_Admin::PLACES` (`includes/admin/class-wmc-admin.php`).
-
----
-
-## MANDATORY RULE — Every Callback Must Check is_enabled()
-
-**Every ability callback must check if it is enabled before running.**
-
-### In seo-abilities.php (uses WMC_SEO_Abilities helper):
-
-```php
-public static function my_callback( $params ) {
-    if ( ! self::is_enabled( 'resource', 'operation' ) ) {
-        return self::disabled( 'Human Label', 'resource', 'operation' );
-    }
-    // ... rest of callback
-}
-```
-
-### In advanced-abilities.php (uses WMC_Advanced_Abilities helper):
-
-```php
-public static function my_callback( $params ) {
-    if ( ! self::permalink_is_enabled( 'operation' ) ) {
-        return self::permalink_disabled( 'Human Label', 'operation' );
-    }
-    // ... rest of callback
-}
-```
-
-### In abilities.php (uses WMC_Abilities helper):
-
-```php
-if ( ! self::is_enabled( 'resource', 'operation' ) ) {
-    return self::get_disabled_error( 'operation' );
-}
-```
-
-The disabled response tells Claude exactly where to go to enable the ability:
-```
-'[Ability Name]' is currently DISABLED on your WordPress site.
-How to enable: Go to WordPress Admin → MCP Connector → Enable '[Ability Name]' → Save Changes
-Settings URL: https://site.com/wp-admin/admin.php?page=wmc-settings
-```
+Before you add or change an ability in `abilities.php`, `advanced-abilities.php`, `seo-abilities.php`, `woocommerce-extended.php` or `import-abilities.php`, read `docs/dev/older-ability-files.md`. MANDATORY there: the settings page gets an entry for it, and every callback checks `is_enabled()`.
 
 ---
 
@@ -120,7 +46,7 @@ Settings URL: https://site.com/wp-admin/admin.php?page=wmc-settings
 - [ ] Add the ability to `get_sections()` in `settings.php`
 - [ ] Add the key to `get_default_config()` in `settings.php`
 - [ ] Give a new section its place in `WMC_Admin::PLACES`
-- [ ] **Update `wmc_get_system_prompt()` in `wordpress-mcp-connector.php`** — add the new ability to the correct group in the system prompt so AI clients know it exists
+- [ ] Check that `wmc/find-tools` finds it with the words a user would use; if not, improve the description or add a hint
 - [ ] Update the plugin version (patch bump: 3.5.0 → 3.5.1, or minor: 3.5.0 → 3.6.0)
 - [ ] Update the `Description:` in the plugin header with new count
 - [ ] Commit and push to GitHub
@@ -144,23 +70,15 @@ A new top-level folder the plugin loads must be added to the `git archive` list 
 
 ---
 
-## MANDATORY RULE — System Prompt Must Always Be Updated
+## What the AI client loads
 
-The `wmc_get_system_prompt()` function in `wordpress-mcp-connector.php` is sent to every AI client (Claude, Cursor, ChatGPT, etc.) when they connect. It tells the AI what tools exist and how to use them.
+Context is expensive, so nothing is sent before it is needed (`includes/class-wmc-guide.php`):
 
-**Every time a new ability is added, `wmc_get_system_prompt()` MUST be updated:**
+- **On connect:** `WMC_Guide::instructions()`. Below 2,000 characters, because some clients cut the rest. Only rules for every task; no tool lists.
+- **Per task:** `wmc/find-tools` returns fitting abilities, their parameters, and the advice of their group. It searches names, labels, parameters and descriptions, so write descriptions in the words users use. For a tool people ask for in other words add a line to `WMC_Guide::HINTS`.
+- **Per guide:** `wmc/get-guide` serves `skills/<name>/SKILL.md` and `skills/<name>/references/*.md`.
 
-1. Find the correct group in the system prompt (e.g., `### SEO`, `### WOOCOMMERCE — PRODUCTS`)
-2. Add the new ability name and a brief note if needed
-3. If it's a new category, add a new `### GROUP NAME` section
-
-The system prompt is inside `wmc_get_system_prompt()` as a PHP heredoc string. Example:
-
-```php
-### MY NEW GROUP
-wmc/my-new-ability-one, wmc/my-new-ability-two
-Brief note about when to use these if not obvious.
-```
+Rules for skills: SKILL.md below 4,500 characters, with what every task needs and a table that says which reference to read for what. One reference file per task, below 4,000 characters. Say each thing once. No new skill where a reference file of an existing one fits: every skill's description is always loaded.
 
 ---
 

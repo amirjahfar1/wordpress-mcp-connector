@@ -27,8 +27,8 @@ class WMC_Tool {
 	private static $modules = array();
 
 	/**
-	 * Declare a group of abilities once. Its settings cards, defaults and system prompt
-	 * text all come from here.
+	 * Declare a group of abilities once. Its settings cards, defaults and the advice
+	 * wmc/find-tools gives with its tools (prompt) all come from here.
 	 *
 	 * $module: id, title, icon, prompt, active (callable, optional), group (content|design|seo|store|site|developer),
 	 * toggles: operation => array( label, desc, badge: read|write|danger, default: 1|0 ).
@@ -140,20 +140,9 @@ class WMC_Tool {
 		return $list;
 	}
 
-	/** System prompt text of all modules, with the names of their abilities. */
-	public static function prompt() {
-		if ( function_exists( 'wp_get_abilities' ) && did_action( 'init' ) ) {
-			wp_get_abilities(); // Core registers abilities on first use.
-		}
-		$text = '';
-		foreach ( self::active_modules() as $id => $module ) {
-			$names = array();
-			foreach ( array_keys( $module['toggles'] ) as $operation ) {
-				$names = array_merge( $names, self::$toggle_names[ $id . '.' . $operation ] ?? array() );
-			}
-			$text .= '### ' . strtoupper( $module['title'] ) . "\n" . implode( ', ', $names ) . "\n" . $module['prompt'] . "\n\n";
-		}
-		return $text;
+	/** Advice of each active module, by module id. wmc/find-tools returns it together with the module's tools. */
+	public static function notes() {
+		return array_filter( wp_list_pluck( self::active_modules(), 'prompt' ) );
 	}
 
 	/**

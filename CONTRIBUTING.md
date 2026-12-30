@@ -99,7 +99,7 @@ Fixes #123
 
 ### Adding new abilities
 
-New abilities belong to a module. Declare it once and register each ability with a toggle; the settings card, the enabled check and the system prompt text follow from that. `includes/activity-abilities.php` is the shortest example.
+New abilities belong to a module. Declare it once and register each ability with a toggle; the settings card, the enabled check and the advice for AI clients follow from that. `includes/activity-abilities.php` is the shortest example.
 
 ```php
 WMC_Tool::module( array(

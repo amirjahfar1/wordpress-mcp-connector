@@ -24,7 +24,7 @@ Ask the AI, or press **Details** and **Undo** under **MCP Connector > Activity**
 
 ## Skills
 
-Copy the folders you want from [`skills/`](skills/) to `.claude/skills/` in your project. The list is in the [README](README.md#skills).
+Your AI app reads the built-in guides by itself when a task needs them. In Claude Code you can also copy the folders from [`skills/`](skills/) to `.claude/skills/`. The list is in the [README](README.md#skills).
 
 ## For developers: calling a tool over REST
 

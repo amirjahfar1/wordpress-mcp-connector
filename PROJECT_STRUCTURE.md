@@ -2,7 +2,7 @@
 
 | Path | Purpose |
 |---|---|
-| `wordpress-mcp-connector.php` | Main file: loads everything, registers the abilities, system prompt for AI clients |
+| `wordpress-mcp-connector.php` | Main file: loads everything, registers the abilities |
 | `uninstall.php` | Removes the activity log and undo history when the plugin is deleted |
 | `includes/abilities.php` | Posts, pages, terms, media, comments, users, options, menus, widgets, themes, plugins, basic WooCommerce |
 | `includes/advanced-abilities.php` | Developer, server, backup and security tools, permalinks and slugs |
@@ -20,6 +20,7 @@
 | `includes/class-wmc-history.php`, `includes/class-wmc-log.php` | Undo history and call log, with their tables `wmc_changes` and `wmc_log` |
 | `includes/settings.php` | The switches for tools and their defaults (option `wmc_abilities_config`) |
 | `includes/admin/` | The page in wp-admin: `class-wmc-admin.php`, `admin.css`, `admin.js`. No build step |
+| `includes/class-wmc-guide.php` | What AI clients get: short instructions, `wmc/find-tools`, `wmc/get-guide`, the shortened list of abilities |
 | `includes/class-wmc-connections.php` | Creating, listing, testing and removing connections of AI apps |
 | `includes/class-wmc-oauth.php` | Sign-in for AI apps (OAuth), with its table `wmc_oauth` |
 | `includes/class-wmc-modules.php`, `includes/modules/` | Modules: redirects, smaller images, SVG uploads, header and footer code (option `wmc_modules`) |

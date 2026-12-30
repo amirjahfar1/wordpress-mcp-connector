@@ -1,13 +1,13 @@
 ---
 name: wpbakery-page-editing
-description: Safely edit text, links, images and layout on pages built with WPBakery Page Builder,
-  one element at a time. Use when asked to change a WPBakery page (content containing vc_row or
-  vc_column shortcodes), or before editing any page on a site where WPBakery is active.
+description: Safely edit text, links, images and layout on pages built with WPBakery Page Builder, one element at a time. Use when asked to change a WPBakery page (content containing vc_row or vc_column shortcodes), or before editing any page on a site where WPBakery is active.
 ---
 
 # WPBakery Page Editing
 
-All names below are abilities: run them with `mcp-adapter-execute-ability`. Start with `wmc/inspect-post`; continue here when `editor` is `wpbakery`.
+Names like `wmc/save-post` are abilities: run them with `mcp-adapter-execute-ability`. Parameters: `wmc-find-tools` or `mcp-adapter-get-ability-info`. A disabled ability was turned off by the site owner: ask, do not take another route.
+
+Start with `wmc/inspect-post`; continue here when `editor` is `wpbakery`.
 
 Never send the page's `content` with `wmc/update-page` or `wmc/update-post` — one lost bracket breaks the whole layout, and the plugin refuses it. Use the `wmc/wpbakery-*` tools, which change one element and leave every other byte alone. If they are unavailable or disabled, stop and tell the user.
 
