@@ -22,7 +22,7 @@ All names below are abilities: run them with `mcp-adapter-execute-ability`, and 
 
 ## Steps
 
-1. Read the 404 hits. `wmc/get-404-logs` has one row per hit (last 1000), so count the rows per URL yourself. Ignore bot probes such as `/wp-login.php` variants or `.env`.
+1. Read the 404 hits. `wmc/get-404-logs` has one row per address with `hits`, `ref` (the page that links there) and `time`; start with the most hits. If it warns that the module is off, ask the owner to switch on **MCP Connector > Modules > Redirects and missing pages**.
 2. `wmc/get-broken-links`: internal links in posts, Elementor pages and menus that lead nowhere, with the reason. It checks `limit` posts per call; continue with `offset`. `redirects: true` also lists links that work only through a redirect. Links to other sites are not checked.
 3. List existing redirects, to avoid duplicates and chains.
 4. Choose a destination for each broken URL:

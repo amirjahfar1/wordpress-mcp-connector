@@ -36,7 +36,7 @@ class WMC_History {
 		'wmc/create-woo-order', 'wmc/delete-woo-order', 'wmc/create-woo-refund', 'wmc/update-woo-order-status', 'wmc/add-woo-order-note',
 		'wmc/create-woo-tax-rate', 'wmc/delete-woo-tax-rate', 'wmc/create-woo-shipping-zone', 'wmc/delete-woo-shipping-zone', 'wmc/add-woo-shipping-method',
 		'wmc/rankmath-set-redirect', 'wmc/rankmath-delete-redirect',
-		'wmc/start-wp-cli-job', 'wmc/quarantine-file', 'wmc/restore-quarantined-file',
+		'wmc/start-wp-cli-job', 'wmc/quarantine-file', 'wmc/restore-quarantined-file', 'wmc/optimize-images',
 	);
 
 	public static function init() {

@@ -1,66 +1,25 @@
 # Setup Guide — WordPress MCP Connector
 
-This guide walks you through connecting Claude to your WordPress site, step by step. It assumes you've never used a terminal before — every command is explained before you run it.
+This guide walks you through connecting Claude to your WordPress site, step by step. No technical knowledge is needed.
 
-There are two things you're setting up:
-1. **The WordPress plugin** — installed on your website, gives Claude up to 267 tools to control it.
-2. **Node.js** — installed on *your computer* (the one running Claude), so Claude can talk to your site using the `@automattic/mcp-wordpress-remote` connector.
+1. **Install the plugin** on your website. It gives Claude up to 275 tools to control it.
+2. **Connect your app.** Claude's website, desktop app and phone app connect by signing in. Claude Code, Cursor and VS Code need one command or a few lines of config.
 
-No Python, no Composer, no database setup is required for normal use — those only matter if you're contributing code to this plugin (see the note at the end).
-
----
-
-## What's a terminal, and how do I open one?
-
-A terminal is a text window where you type commands instead of clicking buttons.
-
-- **Windows:** Press the **Start** key, type `PowerShell`, press Enter.
-- **Mac:** Press `Cmd + Space`, type `Terminal`, press Enter.
-
-Every command below is meant to be typed (or copy-pasted) into this window, followed by Enter.
+Only a site that runs on your own computer, used with Claude Desktop, also needs Node.js: see [the last part](#only-for-claude-desktop-with-a-local-site-nodejs).
 
 ---
 
-## Step 1 — Check if Node.js is installed
-
-Claude connects to your site through a small connector package (`@automattic/mcp-wordpress-remote`) that runs via `npx`, a tool that comes bundled with Node.js. You need Node.js installed once on your computer.
-
-**Check first:**
-
-```powershell
-node -v
-npm -v
-```
-
-**What success looks like:** two version numbers, e.g.
-
-```
-v20.11.1
-10.2.4
-```
-
-If you see numbers like that, skip to [Step 2](#step-2--get-the-plugin-onto-your-wordpress-site). Node 18 or newer is fine.
-
-**If you see `'node' is not recognized as an internal or external command`:** Node.js isn't installed yet.
-
-1. Go to [nodejs.org](https://nodejs.org) and download the **LTS** version (the button labeled "Recommended for Most Users").
-2. Run the installer, clicking "Next" through the default options.
-3. **Close and completely reopen PowerShell** — this is required for Windows to pick up the new `node`/`npm`/`npx` commands. Reopening the same window is not enough.
-4. Run `node -v` and `npm -v` again to confirm.
-
----
-
-## Step 2 — Get the plugin onto your WordPress site
+## Step 1 — Get the plugin onto your WordPress site
 
 Pick whichever of these you're comfortable with:
 
-### Option A — Upload a ZIP from WordPress Admin (easiest, no terminal needed)
+### Option A — Upload a ZIP from WordPress Admin (easiest)
 
 1. Go to [github.com/amirjahfar1/wordpress-mcp-connector/releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) and download **wordpress-mcp-connector.zip** from the latest release (not "Source code").
 2. In your WordPress admin, go to **Plugins → Add New → Upload Plugin**.
 3. Choose the ZIP file you downloaded, click **Install Now**, then **Activate**.
 
-**What success looks like:** the plugin opens its own Settings page automatically right after activation.
+**What success looks like:** the plugin opens its Connection page right after activation.
 
 ### Option B — Upload via FTP / your host's File Manager
 
@@ -93,70 +52,72 @@ If activation fails with a version error, ask your hosting provider to update Wo
 
 ---
 
-## Step 3 — Generate your connection credentials
+## Step 2 — Connect your app
 
-1. After activating, you should land on the plugin's **Settings** page (or go to **WP Admin → MCP Connector**).
-2. Find the **"Connect Claude Code to Your Site"** card.
-3. Select your administrator account from the dropdown.
-4. Click **⚡ Generate**.
+Open **WP Admin → MCP Connector → Connection** and choose your app.
 
-**What success looks like:** a JSON block appears on screen, looking like this (with your real site details filled in):
+### Claude (website, desktop and phone)
 
-```json
-{
-  "mcpServers": {
-    "wordpress-yoursite-com": {
-      "command": "npx",
-      "args": ["-y", "@automattic/mcp-wordpress-remote@latest"],
-      "env": {
-        "WP_API_URL": "https://yoursite.com/wp-json/mcp/mcp-adapter-default-server",
-        "WP_API_USERNAME": "your-username",
-        "WP_API_PASSWORD": "xxxx xxxx xxxx xxxx xxxx xxxx"
-      }
-    }
-  }
-}
-```
+1. Press **Allow sign-in**. This is needed once per site.
+2. Copy the address the page shows.
+3. In Claude, open **Customize → Connectors** ([direct link](https://claude.ai/customize/connectors)), press the plus and choose **Add custom connector**. On a Team or Enterprise plan an owner does this under Organization settings.
+4. Paste the address and press **Connect**.
+5. Sign in to your WordPress site if asked, check the name and account, and press **Allow**.
 
-Copy this whole block — **the password shown here cannot be viewed again**, so don't close this page until you've saved it or pasted it into Claude.
+**What success looks like:** Claude shows the connector as connected, on all your devices.
 
----
+The site must be reachable from the internet over HTTPS, because Claude's servers open the connection. A site on your own computer cannot be connected this way.
 
-## Step 4 — Add the config to Claude
+### Claude Code
 
-### If you're using Claude Code
+1. Give the connection a name, such as "Office laptop", and press **Create connection**.
+2. Copy the command and run it in a terminal.
+3. Start Claude Code again.
 
-Paste the JSON block into your chat with Claude and say *"add this to my MCP config"* — Claude will create or update `.mcp.json` in your project root for you.
+Or without a password, once **Allow sign-in** is on: `claude mcp add --transport http mysite https://yoursite.com/wp-json/mcp/mcp-adapter-default-server`, then type `/mcp` in Claude Code and sign in.
 
-To do it manually instead, create/edit `.mcp.json` in your project's root folder and paste the JSON exactly as copied.
+### Cursor and VS Code
 
-### If you're using Claude Desktop
+Create a connection as above. The page shows the lines to add and which file they belong in.
 
-1. Open this file in a text editor (Notepad is fine):
-   ```
-   Windows:  C:\Users\<YourName>\AppData\Roaming\Claude\claude_desktop_config.json
-   Mac:      ~/Library/Application Support/Claude/claude_desktop_config.json
-   ```
-2. Paste the JSON block in (merge it with any existing `mcpServers` entries — don't delete what's already there).
-3. Save the file.
-
-**Important:** always use the full path shown above, not a shortcut or relative path — Claude Desktop doesn't read your terminal's PATH settings, so it needs the exact command (`npx`) and full config path to work.
+**The password in a command or config is shown only once.** Keep such files out of shared folders and out of Git.
 
 ---
 
-## Step 5 — Restart and test
+## Step 3 — Try it
 
-1. Fully quit Claude Code / Claude Desktop and reopen it — don't just close the window, make sure the app isn't still running in the background.
-2. Ask Claude something simple, e.g. *"List the last 5 posts on my WordPress site."*
+Ask something simple, such as *"List the last 5 posts on my WordPress site."*
 
-**What success looks like:** Claude returns real data from your site. The first run may take a few extra seconds — `npx` is downloading the connector package the first time.
+**What success looks like:** real posts from your site. The call also appears under **MCP Connector → Activity**.
+
+---
+
+## Only for Claude Desktop with a local site: Node.js
+
+Here the connection runs through a small program (`@automattic/mcp-wordpress-remote`) that needs Node.js 18 or newer on your computer. The same config works for other apps that cannot connect to an address directly.
+
+1. Check whether you have it: open a terminal and run `node -v`. A version number means yes.
+2. If not, install the **LTS** version from [nodejs.org](https://nodejs.org) and open a new terminal window.
+3. Under **Connection**, choose **Claude Desktop, local** and create a connection.
+4. In Claude Desktop, open **Settings → Developer → Edit Config** and add the lines. Keep servers that are already listed.
+5. Quit Claude completely and open it again.
+
+### What's a terminal, and how do I open one?
+
+A terminal is a text window where you type commands instead of clicking buttons.
+
+- **Windows:** Press the **Start** key, type `PowerShell`, press Enter.
+- **Mac:** Press `Cmd + Space`, type `Terminal`, press Enter.
+
+A command is meant to be typed (or copy-pasted) into this window, followed by Enter.
 
 ---
 
 ## Troubleshooting
 
 **"Abilities not showing up in Claude"**
-- Restart Claude Code/Desktop after any change to the config file — it only reads it on startup.
+- Press **Test the connection** under **MCP Connector → Connection**. It names the problem and the fix.
+- Restart the app after any change to its config file; it only reads it on startup.
 - Confirm the plugin is Active at **WP Admin → Plugins**.
 
 **`npx` hangs or fails to download the package**
@@ -167,8 +128,9 @@ To do it manually instead, create/edit `.mcp.json` in your project's root folder
   ```
 
 **"Authentication failed" / "401 Unauthorized"**
-- The Application Password shown at generation time can't be retrieved again — go back to the Settings page and click **⚡ Generate** for a new one.
-- Make sure `WP_API_USERNAME` matches your WordPress username exactly (it's case-sensitive).
+- A connection's password is shown only once. Create a new connection and remove the old one.
+- Some security plugins switch off Application Passwords, and some servers drop the sign-in header. The Connection page tells you which.
+- If you signed in, the connection may have been removed on the site. Connect again.
 
 **"'node' is not recognized..." even after installing Node.js**
 - You likely still have the old PowerShell window open. Close it completely and open a new one.

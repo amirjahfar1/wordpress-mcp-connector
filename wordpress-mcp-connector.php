@@ -3,7 +3,7 @@
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
  * Description: Exposes WordPress, WooCommerce, Elementor, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, activity log, undo, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.14.0
+ * Version: 3.15.0
  * Requires PHP: 7.4
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.14.0' );
+define( 'WMC_VERSION', '3.15.0' );
 
 /**
  * Load the abilities and settings files
@@ -30,6 +30,9 @@ require_once WMC_PLUGIN_DIR . 'includes/class-wmc-guard.php';
 require_once WMC_PLUGIN_DIR . 'includes/class-wmc-site.php';
 require_once WMC_PLUGIN_DIR . 'includes/class-wmc-history.php';
 require_once WMC_PLUGIN_DIR . 'includes/class-wmc-log.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-connections.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-oauth.php';
+require_once WMC_PLUGIN_DIR . 'includes/admin/class-wmc-admin.php';
 WMC_Tool::init(); // must run before any ability is registered.
 WMC_History::init();
 WMC_Log::init();
@@ -58,6 +61,8 @@ require_once WMC_PLUGIN_DIR . 'includes/wp-performance-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-security-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-search-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-rest-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/forms-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/class-wmc-modules.php';
 
 /**
  * Load bundled MCP Adapter (so no separate plugin needed)
@@ -320,7 +325,7 @@ Blog categories and tags only. For product categories and custom taxonomies use 
 wmc/get-media, wmc/create-media, wmc/update-media, wmc/delete-media
 wmc/get-media-details, wmc/get-media-without-alt, wmc/search-media
 wmc/bulk-update-media, wmc/bulk-delete-media, wmc/compress-images
-create-media needs url, or data (base64) with filename. compress-images only rebuilds thumbnails; it does not make files smaller. Deleted files cannot be undone.
+create-media needs url, or data (base64) with filename. compress-images only rebuilds thumbnails; it does not make files smaller (wmc/optimize-images does, when the module Smaller Images is on). Deleted files cannot be undone.
 
 ### USERS & SECURITY
 wmc/get-users, wmc/create-user, wmc/update-user, wmc/delete-user
@@ -359,7 +364,7 @@ The reports count completed and processing orders and do not subtract partial re
 wmc/detect-seo-setup — which SEO plugin is active and which tools write its fields
 wmc/seo-overview-report, wmc/posts-missing-seo, wmc/get-seo-audit
 wmc/get-broken-links — internal links that lead nowhere, in posts, Elementor pages and menus. Continue with offset; it does not check links to other sites
-wmc/get-404-logs — one row per real 404 hit
+wmc/get-404-logs — addresses visitors asked for that do not exist, with hits and the page that links there
 wmc/get-sitemap-urls — what the real sitemap contains, with post_type to filter
 
 ### SEO — GENERAL TOOLS (only where neither Rank Math nor Yoast is active, unless noted)
@@ -447,57 +452,6 @@ function wmc_register_diagnostic_route() {
 	);
 }
 add_action( 'rest_api_init', 'wmc_register_diagnostic_route' );
-
-/**
- * AJAX: Generate Application Password for MCP (called from admin dashboard)
- */
-add_action( 'wp_ajax_wmc_gen_app_password', function() {
-	check_ajax_referer( 'wmc_gen_app_password', 'nonce' );
-	if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Permission denied' );
-
-	$user_id = intval( $_POST['user_id'] ?? 0 );
-	if ( ! $user_id ) wp_send_json_error( 'Invalid user.' );
-
-	$user = get_user_by( 'ID', $user_id );
-	if ( ! $user || ! user_can( $user, 'manage_options' ) ) {
-		wp_send_json_error( 'User not found or not an administrator.' );
-	}
-
-	if ( ! class_exists( 'WP_Application_Passwords' ) ) {
-		wp_send_json_error( 'Application Passwords require WordPress 5.6+.' );
-	}
-
-	$app_name = 'Claude MCP Connector';
-
-	// Delete existing password with the same name so we can create fresh
-	$existing = WP_Application_Passwords::get_user_application_passwords( $user_id );
-	foreach ( $existing as $app ) {
-		if ( $app['name'] === $app_name ) {
-			WP_Application_Passwords::delete_application_password( $user_id, $app['uuid'] );
-		}
-	}
-
-	$result = WP_Application_Passwords::create_new_application_password(
-		$user_id,
-		array( 'name' => $app_name )
-	);
-
-	if ( is_wp_error( $result ) ) {
-		wp_send_json_error( $result->get_error_message() );
-	}
-
-	// Format password with spaces (groups of 4) — required by @automattic/mcp-wordpress-remote
-	// and standard WordPress Application Password format: xxxx xxxx xxxx xxxx xxxx xxxx
-	$raw      = $result[0];
-	$chunks   = str_split( $raw, 4 );
-	$password = implode( ' ', $chunks );
-
-	wp_send_json_success( array(
-		'password' => $password,
-		'username' => $user->user_login,
-		'site_url' => get_site_url(),
-	) );
-} );
 
 function wmc_diagnose_callback() {
 	global $wp_filter;
@@ -611,7 +565,7 @@ add_action( 'admin_init', function() {
 	if ( get_transient( 'wmc_activation_redirect' ) ) {
 		delete_transient( 'wmc_activation_redirect' );
 		if ( ! isset( $_GET['activate-multi'] ) ) {
-			wp_redirect( admin_url( 'admin.php?page=wmc-settings' ) );
+			wp_redirect( admin_url( 'admin.php?page=wmc-settings&tab=connection' ) );
 			exit;
 		}
 	}

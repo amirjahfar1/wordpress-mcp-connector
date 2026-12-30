@@ -49,7 +49,7 @@ class WMC_SEO_Abilities {
 	}
 
 	private static function disabled( $label, $group, $op ) {
-		$url = admin_url( 'admin.php?page=wmc-settings' );
+		$url = admin_url( 'admin.php?page=wmc-settings&tab=tools' );
 		return array(
 			'success'      => false,
 			'disabled'     => true,
@@ -1337,35 +1337,7 @@ class WMC_SEO_Abilities {
 
 	public static function manage_redirects( $params ) {
 		if ( ! self::is_enabled( 'seo_adv', 'canonical' ) ) return self::disabled( 'Canonical URL & Redirects', 'seo_adv', 'canonical' );
-		$action = sanitize_key( $params['action'] ?? '' );
-		$from   = sanitize_text_field( $params['from'] ?? '' );
-		$to     = esc_url_raw( $params['to'] ?? '' );
-		$type   = intval( $params['type'] ?? 301 );
-
-		$redirects = get_option( 'wmc_redirects', array() );
-
-		if ( $action === 'list' ) {
-			return array( 'success' => true, 'count' => count( $redirects ), 'redirects' => $redirects );
-		}
-
-		if ( $action === 'add' ) {
-			if ( ! $from || ! $to ) return array( 'success' => false, 'message' => '"from" and "to" are required for add.' );
-			$from = '/' . ltrim( $from, '/' );
-			$redirects[ $from ] = array( 'to' => $to, 'type' => $type );
-			update_option( 'wmc_redirects', $redirects, false );
-			return array( 'success' => true, 'message' => "Redirect added: $from → $to ($type)", 'total' => count( $redirects ) );
-		}
-
-		if ( $action === 'delete' ) {
-			if ( ! $from ) return array( 'success' => false, 'message' => '"from" is required for delete.' );
-			$from = '/' . ltrim( $from, '/' );
-			if ( ! isset( $redirects[ $from ] ) ) return array( 'success' => false, 'message' => 'Redirect not found.' );
-			unset( $redirects[ $from ] );
-			update_option( 'wmc_redirects', $redirects, false );
-			return array( 'success' => true, 'message' => "Redirect deleted: $from", 'total' => count( $redirects ) );
-		}
-
-		return array( 'success' => false, 'message' => 'Unknown action. Use list, add, or delete.' );
+		return WMC_Module_Redirects::tool( (array) $params );
 	}
 
 	// ================================================================
@@ -1627,17 +1599,3 @@ add_action( 'wp_head', function() {
 	echo '<script type="application/ld+json">' . wp_json_encode( json_decode( $schema ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) . '</script>' . "\n";
 } );
 
-// ================================================================
-//  APPLY WMC REDIRECTS
-// ================================================================
-add_action( 'template_redirect', function() {
-	$redirects = get_option( 'wmc_redirects', array() );
-	if ( empty( $redirects ) ) return;
-	$current = '/' . ltrim( $_SERVER['REQUEST_URI'] ?? '', '/' );
-	$current = strtok( $current, '?' );
-	if ( isset( $redirects[ $current ] ) ) {
-		$r = $redirects[ $current ];
-		wp_redirect( $r['to'], $r['type'] ?? 301 );
-		exit;
-	}
-} );

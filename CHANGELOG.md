@@ -2,6 +2,33 @@
 
 ---
 
+## [3.15.0] - 2026-12-31
+
+Tested on WordPress 7.2 with PHP 8.2 and MySQL 8.4, with Elementor, WooCommerce and Yoast SEO; Contact Form 7 6.2.6 on PHP 8.4. The sign-in was completed with Claude Code. Not tested with claude.ai (needs a public site), on a live site, on multisite or on PHP 7.4.
+
+### Behaviour changes to check before updating a site
+- The list of missing pages (`wmc/get-404-logs`) has one row per address with `hits`, no longer one per request, and stores no visitor IP. Break-in probes such as `/x.php` are left out.
+- `wmc/manage-redirects` refuses redirects that go in a circle, from the home page, or from addresses of WordPress itself.
+- Redirects and the list of missing pages can now be switched off under Modules. They stay on by default.
+
+### Added
+- **Sign-in for AI apps (OAuth 2.1 with PKCE).** Off until an administrator presses "Allow sign-in". Tokens only open the MCP address, are stored as fingerprints, and end when the connection is removed or the user is no longer an administrator.
+- **Connections page:** separate connection per app, configs for Claude, Claude Code, Cursor, VS Code and Claude Desktop, a test after creating one, "Last used", and disconnecting a single one. Claude Code, Cursor and VS Code connect without Node.js.
+- **Checks** for HTTPS, application passwords, a dropped Authorization header and blocked addresses, each with the fix.
+- **New admin page** with tabs, search, groups and three ready-made choices. Powerful tools ask before they go on.
+- **Activity tab** with what each call changed, and Undo.
+- **Modules:** redirects and missing pages, smaller images (WebP copies, originals untouched), SVG uploads (cleaned), header and footer code.
+- Tools: `get-image-savings`, `optimize-images`, `get-site-code`, `update-site-code` (off by default); for Contact Form 7 `list-forms`, `get-form`, `save-form`, `get-form-messages` (off by default, needs Flamingo).
+
+### Fixed
+- Creating a connection deleted the previous one of the same user, which disconnected every other computer and app.
+- The config used the wrong address on sites whose WordPress lives in its own folder.
+- Saving the switches forgot those of plugins that were inactive at that moment.
+- Redirects from addresses with letters such as é or اردو did not work.
+- "Diagnose" on the settings page answered 401.
+
+---
+
 ## [3.14.0] - 2026-12-31
 
 Tested on WordPress 7.2 with PHP 8.2 and MySQL 8.4, with Elementor 4.4.6 (free) and WooCommerce on one site and Yoast SEO on another, including calls over MCP HTTP. Not tested on a live site, on multisite, on PHP 7.4 or with MariaDB.

@@ -1,6 +1,6 @@
 # WordPress MCP Connector
 
-A WordPress plugin that gives Claude **267 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
+A WordPress plugin that gives Claude **275 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
@@ -8,7 +8,16 @@ Connects via the [WordPress Abilities API](https://developer.wordpress.org/abili
 
 ---
 
-New here? The full non-technical walkthrough — including installing Node.js and troubleshooting — is in **[SETUP.md](SETUP.md)**. The steps below are the short version.
+New here? The full non-technical walkthrough — including troubleshooting — is in **[SETUP.md](SETUP.md)**. The steps below are the short version.
+
+## What's new in 3.15.0
+
+- **Connect by signing in.** Give Claude the address of your site, sign in and press Allow. Works on claude.ai, in the desktop app and on the phone, without Node.js and without copying a password.
+- **One connection per app.** A new one no longer disconnects the others. The page lists them all, tests them, and removes a single one.
+- **New admin page** with Dashboard, Connection, Tools, Modules and Activity. Tools can be searched, and three ready-made choices set the switches.
+- **See and undo AI changes in wp-admin**, field by field.
+- **Modules:** redirects with a list of missing pages, smaller images (WebP), safe SVG uploads, header and footer code.
+- **Contact Form 7** tools.
 
 ## What's new in 3.14.0
 
@@ -51,63 +60,28 @@ Updating from 3.7.0 or older? Read [Updating](#updating) first.
 1. Go to [Releases](https://github.com/amirjahfar1/wordpress-mcp-connector/releases) → download **wordpress-mcp-connector.zip** from the latest release (not "Source code")
 2. **WordPress Admin → Plugins → Add New → Upload Plugin**
 3. Upload the ZIP → **Activate**
-4. The plugin opens the **Settings page automatically**
+4. The plugin opens its **Connection** page
 
 ---
 
-### Step 2 — Generate Application Password
+### Step 2 — Connect your app
 
-On the Settings page you'll see the **"Connect Claude Code to Your Site"** card:
+Choose your app under **MCP Connector → Connection**:
 
-1. Select your administrator account from the dropdown
-2. Click **⚡ Generate**
-3. Your credentials appear — **copy the JSON config shown**
+| App | How it connects |
+|---|---|
+| Claude (website, desktop, phone) | Press **Allow sign-in**, copy the address, add it in Claude under **Customize → Connectors → Add custom connector**, sign in and press **Allow**. The site must be reachable from the internet over HTTPS |
+| Claude Code | One command to paste into a terminal |
+| Cursor, VS Code | A few lines for the config file |
+| Claude Desktop for a local site, other apps | A config that uses [Node.js](SETUP.md) |
 
-The generated JSON looks like this:
-
-```json
-{
-  "mcpServers": {
-    "wordpress-yoursite-com": {
-      "command": "npx",
-      "args": ["-y", "@automattic/mcp-wordpress-remote@latest"],
-      "env": {
-        "WP_API_URL": "https://yoursite.com/wp-json/mcp/mcp-adapter-default-server",
-        "WP_API_USERNAME": "your-username",
-        "WP_API_PASSWORD": "xxxx xxxx xxxx xxxx xxxx xxxx"
-      }
-    }
-  }
-}
-```
-
----
-
-### Step 3 — Connect Claude Code
-
-**Option A — Tell Claude directly:**
-> Paste the JSON and say: *"Update my MCP config with this"*
-
-Claude will update your `.mcp.json` file automatically.
-
-**Option B — Paste manually:**
-
-Add the JSON to `.mcp.json` in your project root, or to `claude_desktop_config.json`:
-
-```
-C:\Users\YourName\AppData\Roaming\Claude\claude_desktop_config.json   (Windows)
-~/Library/Application Support/Claude/claude_desktop_config.json        (Mac)
-```
-
-Then **restart Claude Code**.
+For everything but Claude's sign-in, give the connection a name and press **Create connection**. The page shows what to paste, once, and tests the connection right away.
 
 ---
 
 ### Done!
 
-Claude is now connected to your WordPress site. You never need to reconnect unless you revoke the password.
-
-**To disconnect:** WordPress Admin → Users → Your Profile → Application Passwords → Delete "Claude MCP Connector"
+Every app has its own connection, listed on the same page. **Disconnect** removes one and leaves the others alone.
 
 ---
 
@@ -344,6 +318,26 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/security-scan` | Changed core files, suspicious files, risky settings, outdated software, users |
 | `wmc/set-hardening` | Six protection switches, such as blocking XML-RPC |
 
+### Modules (4)
+
+These appear when the module is switched on under **MCP Connector → Modules**.
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-image-savings` | How many images have a smaller WebP copy, and what that saves |
+| `wmc/get-site-code` | The code printed on every page |
+| `wmc/optimize-images` | Make WebP copies of older images. Originals stay |
+| `wmc/update-site-code` | Change the header and footer code. Off by default |
+
+### Contact Form 7 (4, when it is active)
+
+| Tool | What it does |
+|---|---|
+| `wmc/get-form` | One form: fields, e-mails, texts, shortcode, problems |
+| `wmc/get-form-messages` | Messages visitors sent. Needs the plugin Flamingo. Off by default |
+| `wmc/list-forms` | All forms with shortcode and recipient |
+| `wmc/save-form` | Create or change a form |
+
 ### Expert tools (17)
 
 All are off until you enable them, except `rest-discover` and `rest-get`.
@@ -460,7 +454,7 @@ The reports work on every site. For writing on Rank Math and Yoast sites the too
 | `wmc/bulk-update-seo` | Update SEO title and description for multiple posts/pages at once (Yoast, Rank Math, AIOSEO) |
 | `wmc/detect-seo-setup` | Which SEO plugin is active and which tools write its fields |
 | `wmc/exclude-from-sitemap` | Leave a post out of the sitemap, or put it back. Refused with Yoast, which has no such setting |
-| `wmc/get-404-logs` | Recent 404 hits, one row per hit |
+| `wmc/get-404-logs` | Addresses visitors asked for that do not exist, with the number of requests |
 | `wmc/get-broken-links` | Internal links that lead nowhere, in posts, Elementor pages and menus |
 | `wmc/get-page-seo-meta` | Older version of `wmc/get-post-seo` |
 | `wmc/get-post-seo` | Get full SEO data for a post/page: title, description, focus keyword, robots, canonical URL, Open Graph, Twitter Card |
@@ -578,9 +572,15 @@ The reports work on every site. For writing on Rank Math and Yoast sites the too
 
 ## Settings
 
-**WP Admin -> MCP Connector** turns tools or whole groups on and off, generates the Application Password and gives the MCP config JSON.
+**WP Admin -> MCP Connector** has five tabs:
 
-**Off until you enable them:** execute PHP, all file tools, WP-CLI, database tables and search-replace, writing to REST routes, install or delete plugins and themes, WPBakery remove element, Rank Math and Yoast bulk editing and their plugin-wide abilities, Rank Math auto-fix and AI visibility, and Elementor's own Atomic Editor tools.
+- **Dashboard:** connected apps, calls of the last week, latest changes, updates.
+- **Connection:** connect, test and disconnect apps.
+- **Tools:** what AI apps may do. Start from *Only read*, *Everyday work* or *Full control*, then change single switches. Powerful ones ask before they go on.
+- **Modules:** redirects and missing pages, smaller images, SVG uploads, header and footer code.
+- **Activity:** every call, what it changed, and **Undo**.
+
+**Off until you enable them:** execute PHP, all file tools, WP-CLI, database tables and search-replace, writing to REST routes, install or delete plugins and themes, WPBakery remove element, Rank Math and Yoast bulk editing and their plugin-wide abilities, Rank Math auto-fix and AI visibility, Elementor's own Atomic Editor tools, changing the header and footer code, and reading form messages. The modules are off too, except redirects.
 
 ## Updating
 
@@ -607,7 +607,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## Tested with
 
-WordPress 7.2 with PHP 8.3 and MySQL 8.4 on a local test site, with Elementor 4.4.6 (free), Yoast SEO 29.0, Rank Math 1.0.284 (free) and WooCommerce 11.4 beta. **WPBakery editing was tested with a stand-in, not the real plugin.** Not tested with Elementor Pro, All in One SEO, on multisite or on a live site. Try an update on a staging site first.
+WordPress 7.2 with PHP 8.3 and MySQL 8.4 on a local test site, with Elementor 4.4.6 (free), Yoast SEO 29.0, Rank Math 1.0.284 (free) and WooCommerce 11.4 beta. **WPBakery editing was tested with a stand-in, not the real plugin.** Contact Form 7 6.2.6 was tested on PHP 8.4. The sign-in was tested with Claude Code, not yet with claude.ai, which needs a public site. Not tested with Elementor Pro, All in One SEO, on multisite or on a live site. Try an update on a staging site first.
 
 ---
 
@@ -624,12 +624,13 @@ WordPress 7.2 with PHP 8.3 and MySQL 8.4 on a local test site, with Elementor 4.
 ## Troubleshooting
 
 **"Abilities not showing up in Claude"**
-- Restart Claude Code after updating `.mcp.json`
+- Restart the app after changing its config
+- Press **Test the connection** under `MCP Connector → Connection`; it names the problem and the fix
 - Verify the plugin is active at `WP Admin → Plugins`
 
 **"Authentication failed"**
-- The Application Password shown at generation time cannot be retrieved again — generate a new one from Settings page
-- Make sure `WP_API_USERNAME` matches exactly the WordPress username (case-sensitive)
+- A connection's password is shown only once. Create a new connection and remove the old one
+- Some security plugins switch off Application Passwords; the Connection page says so
 
 **"WooCommerce abilities not working"**
 - Ensure WooCommerce is installed and active

@@ -16,6 +16,8 @@ Use the smallest tool that does the job. Developer tools come last, never as a w
 | Anything on the Settings screens, home page, logo, site icon | `wmc/get-settings`, `wmc/update-settings` |
 | An option of a plugin or theme | `wmc/get-option` with `search` for the name, then with `option_name`; change single keys with `wmc/patch-option`, `dry_run: true` first |
 | Plugins | `wmc/get-plugins`, then `wmc/activate-plugin` or `wmc/deactivate-plugin` with `plugin` = its `file` value. Never deactivate WordPress MCP Connector: you lose the connection |
+| Analytics, tag manager, chat widget, verification tag | `wmc/get-site-code`, then `wmc/update-site-code` with the whole field, keeping what is there. Only code the user gave or approved. Missing or disabled: the owner switches on **MCP Connector > Modules > Header and footer code** and the tool under Tools |
+| Contact Form 7 | `wmc/list-forms`, `wmc/get-form`, `wmc/save-form`. Send only what changes; ask before changing the recipient. Then check `problems` in the result |
 | Themes | `wmc/get-themes`, `wmc/get-theme-mods`, `wmc/update-theme-mod`. `wmc/activate-theme` changes the whole site: get a yes |
 | Menus | `wmc/get-menu`, then `wmc/save-menu-item`, `wmc/delete-menu-item`, `wmc/reorder-menu` (send all items). Link pages with `object_id`, not a typed URL. New menu: `wmc/create-menu`, then `wmc/update-menu` for its theme location |
 | Widgets | `wmc/get-sidebars` lists areas only, not the widgets. Prefer the widget screen to `wmc/update-widget-option` |

@@ -18,7 +18,12 @@
 | `includes/woocommerce-extended.php`, `includes/import-abilities.php` | WooCommerce, product import |
 | `includes/class-wmc-guard.php` | `WMC_Tool`: toggles, permissions and parameter checks for every ability; `register()` and `module()` for new ones |
 | `includes/class-wmc-history.php`, `includes/class-wmc-log.php` | Undo history and call log, with their tables `wmc_changes` and `wmc_log` |
-| `includes/settings.php` | Settings page and toggles (option `wmc_abilities_config`) |
+| `includes/settings.php` | The switches for tools and their defaults (option `wmc_abilities_config`) |
+| `includes/admin/` | The page in wp-admin: `class-wmc-admin.php`, `admin.css`, `admin.js`. No build step |
+| `includes/class-wmc-connections.php` | Creating, listing, testing and removing connections of AI apps |
+| `includes/class-wmc-oauth.php` | Sign-in for AI apps (OAuth), with its table `wmc_oauth` |
+| `includes/class-wmc-modules.php`, `includes/modules/` | Modules: redirects, smaller images, SVG uploads, header and footer code (option `wmc_modules`) |
+| `includes/forms-abilities.php` | Contact Form 7 tools |
 | `includes/updater.php`, `plugin-update-checker/` | Updates from GitHub releases |
 | `mcp-adapter-lib/` | MCP Adapter and schema library, unmodified |
 | `skills/` | Instructions for AI agents, one folder per task |

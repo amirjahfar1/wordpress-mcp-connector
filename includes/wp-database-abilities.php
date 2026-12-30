@@ -316,6 +316,7 @@ class WMC_WP_Database {
 			'signups'              => null,
 			'wmc_log'              => null,
 			'wmc_changes'          => null,
+			'wmc_oauth'            => null,
 			'woocommerce_api_keys' => null,
 			'woocommerce_payment_tokens' => null,
 			'woocommerce_payment_tokenmeta' => null,

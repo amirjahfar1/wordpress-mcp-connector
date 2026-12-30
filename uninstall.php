@@ -1,6 +1,6 @@
 <?php
 /**
- * Runs when the plugin is deleted: removes the call log and the change history.
+ * Runs when the plugin is deleted: removes the call log, the change history and the sign-ins of AI apps.
  * Settings are kept, so installing it again does not switch anything back on.
  */
 
@@ -14,9 +14,11 @@ foreach ( is_multisite() ? get_sites( array( 'fields' => 'ids', 'number' => 0 ) 
 	if ( $wmc_site ) {
 		switch_to_blog( $wmc_site );
 	}
-	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wmc_log, {$wpdb->prefix}wmc_changes" );
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wmc_log, {$wpdb->prefix}wmc_changes, {$wpdb->prefix}wmc_oauth" );
 	delete_option( 'wmc_db_version' );
 	delete_option( 'wmc_log_cleaned' );
+	delete_option( 'wmc_oauth_db' );
+	delete_option( 'wmc_signin' );
 	if ( $wmc_site ) {
 		restore_current_blog();
 	}

@@ -21,7 +21,7 @@ Alt text comes from real context (the picture, file name, caption, the post it b
 
 ## Large files
 
-This plugin cannot shrink images. `wmc/compress-images` only rebuilds the thumbnail sizes, so never report saved space. List files with a large `file_size_kb` (over about 300) and suggest an image optimisation plugin or a smaller upload.
+If `wmc/optimize-images` exists, call it until `remaining` is 0. It keeps a smaller WebP copy of every JPEG and PNG and pages show the copy; report `saved` from its result. If it does not exist, the module is off: suggest **MCP Connector > Modules > Smaller images** to the owner. `wmc/compress-images` only rebuilds the thumbnail sizes, so never report saved space for it. List files that stay large (`file_size_kb` over about 300) and suggest a smaller upload.
 
 ## Output format
 

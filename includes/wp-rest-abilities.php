@@ -256,7 +256,7 @@ class WMC_WP_REST {
 		}
 		foreach ( self::toggles( $method, $low ) as $toggle ) {
 			if ( ! WMC_Tool::enabled( $toggle[0], $toggle[1] ) ) {
-				return WMC_Tool::error( 'wmc_disabled', $method . ' ' . $route . ' is refused because "' . $toggle[0] . ' / ' . $toggle[1] . '" is switched off in the plugin settings.', 'ask the site owner to enable it at ' . admin_url( 'admin.php?page=wmc-settings' ) . '. Do not try another tool to get around this.' );
+				return WMC_Tool::error( 'wmc_disabled', $method . ' ' . $route . ' is refused because "' . $toggle[0] . ' / ' . $toggle[1] . '" is switched off in the plugin settings.', 'ask the site owner to enable it at ' . admin_url( 'admin.php?page=wmc-settings&tab=tools' ) . '. Do not try another tool to get around this.' );
 			}
 		}
 		$query  = (array) ( $input['query'] ?? array() );

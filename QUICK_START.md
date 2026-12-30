@@ -16,11 +16,11 @@ New posts and pages are drafts unless you ask to publish.
 
 ## Turn tools on and off
 
-**MCP Connector** in wp-admin, tick or untick, **Save Changes**. The AI is told when a tool is off and will ask you instead of trying another way.
+**MCP Connector > Tools** in wp-admin, choose the switches, **Save changes**. The AI is told when a tool is off and will ask you instead of trying another way.
 
 ## Undo
 
-Changes are kept for 30 days. These cannot be undone: orders and refunds, deleted media files, plugin installs, user passwords, custom PHP, WP-CLI and database replace.
+Ask the AI, or press **Details** and **Undo** under **MCP Connector > Activity**. Changes are kept for 30 days. These cannot be undone: orders and refunds, deleted media files, plugin installs, user passwords, custom PHP, WP-CLI and database replace.
 
 ## Skills
 

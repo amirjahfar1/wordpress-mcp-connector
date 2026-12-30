@@ -30,7 +30,7 @@ class WMC_Tool {
 	 * Declare a group of abilities once. Its settings cards, defaults and system prompt
 	 * text all come from here.
 	 *
-	 * $module: id, title, icon, prompt, active (callable, optional),
+	 * $module: id, title, icon, prompt, active (callable, optional), group (content|design|seo|store|site|developer),
 	 * toggles: operation => array( label, desc, badge: read|write|danger, default: 1|0 ).
 	 * Register the abilities with toggle array( id, operation ); the cards list them by themselves.
 	 */
@@ -63,7 +63,7 @@ class WMC_Tool {
 					'default' => $toggle['default'] ?? 1,
 				);
 			}
-			$sections[] = array( 'id' => $id, 'title' => $module['title'], 'icon' => $module['icon'], 'abilities' => $cards );
+			$sections[] = array( 'id' => $id, 'title' => $module['title'], 'icon' => $module['icon'], 'group' => $module['group'] ?? 'site', 'abilities' => $cards );
 		}
 		return $sections;
 	}
@@ -158,7 +158,7 @@ class WMC_Tool {
 		return self::error(
 			'wmc_disabled',
 			$name . ' is disabled in the plugin settings.',
-			'ask the site owner to enable it at ' . admin_url( 'admin.php?page=wmc-settings' ) . '. Do not try another tool to get around this.'
+			'ask the site owner to enable it at ' . admin_url( 'admin.php?page=wmc-settings&tab=tools' ) . '. Do not try another tool to get around this.'
 		);
 	}
 

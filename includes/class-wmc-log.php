@@ -191,6 +191,24 @@ class WMC_Log {
 		self::close( $last && in_array( $last['type'], array( E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR ), true ) ? $last['message'] : 'The request ended before the ability finished.' );
 	}
 
+	/** Something the site owner did with connections, for the same list. */
+	public static function event( $kind, $client, $text, $user_id = null ) {
+		self::insert(
+			array(
+				'kind'    => $kind,
+				'ability' => mb_substr( (string) $text, 0, 190 ),
+				'status'  => 'ok',
+				'client'  => mb_substr( (string) $client, 0, 100 ),
+				'user_id' => null === $user_id ? get_current_user_id() : (int) $user_id,
+			)
+		);
+	}
+
+	/** Run something from the settings page as if an AI client had called it, so it is logged and can be undone. */
+	public static function perform( $name, $callback, array $input ) {
+		return self::run( $name, $callback, array( $input ), false );
+	}
+
 	private static function insert( array $row ) {
 		global $wpdb;
 		if ( self::$http ) {

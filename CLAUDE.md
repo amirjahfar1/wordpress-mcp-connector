@@ -11,7 +11,10 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 | `includes/woocommerce-extended.php` | WooCommerce abilities |
 | `includes/import-abilities.php` | Product import abilities |
 | `includes/seo-abilities.php` | SEO abilities (meta, OG, schema, sitemap, robots, reports) |
-| `includes/settings.php` | Admin settings page with enable/disable toggles |
+| `includes/settings.php` | The enable/disable switches and their defaults |
+| `includes/admin/` | The page in wp-admin (tabs, CSS, JS). New sections of switches get a place in `WMC_Admin::PLACES`, or `'group'` in `WMC_Tool::module()` |
+| `includes/class-wmc-connections.php`, `includes/class-wmc-oauth.php` | Connections of AI apps: application passwords and OAuth sign-in |
+| `includes/class-wmc-modules.php`, `includes/modules/` | Site features with their own switch; how to write one is explained at the top of the class |
 | `includes/class-wmc-guard.php` | `WMC_Tool`: guard around every ability, `register()` and `module()` for new ones |
 | `includes/class-wmc-history.php` | Records what abilities change, and undoes it |
 | `includes/class-wmc-log.php` | Call log and its database tables |
@@ -25,7 +28,7 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 
 Put a new group in its own file and declare it once with `WMC_Tool::module()` (see `includes/activity-abilities.php`), then register each ability with `WMC_Tool::register()` and `'toggle' => array( module_id, operation )`. The settings cards, defaults, enabled check, counts and the system prompt section come from that. The three MANDATORY RULE sections below are then already met; they apply by hand only to the older files.
 
-Always set `readonly` or `destructive`. Changes made through WordPress functions are recorded for undo without extra code. If an ability changes something undo cannot restore (own tables, raw SQL, external services), add its name to `WMC_History::NO_UNDO`.
+Always set `readonly` or `destructive`. A toggle with the badge `read` may only hold read-only abilities, because the choice "Only read" switches exactly those on. Changes made through WordPress functions are recorded for undo without extra code. If an ability changes something undo cannot restore (own tables, raw SQL, external services), add its name to `WMC_History::NO_UNDO`.
 
 ---
 
@@ -62,7 +65,7 @@ array(
 'resource' => array( 'operation' => 1 ),  // 1 = enabled by default
 ```
 
-**3. Update the total abilities count** in the stats bar (the `168` number).
+**3. Give a new section its place** in `WMC_Admin::PLACES` (`includes/admin/class-wmc-admin.php`).
 
 ---
 
@@ -116,7 +119,7 @@ Settings URL: https://site.com/wp-admin/admin.php?page=wmc-settings
 - [ ] Add `is_enabled()` check at the TOP of the callback
 - [ ] Add the ability to `get_sections()` in `settings.php`
 - [ ] Add the key to `get_default_config()` in `settings.php`
-- [ ] Update the total abilities count in the stats bar in `settings.php`
+- [ ] Give a new section its place in `WMC_Admin::PLACES`
 - [ ] **Update `wmc_get_system_prompt()` in `wordpress-mcp-connector.php`** — add the new ability to the correct group in the system prompt so AI clients know it exists
 - [ ] Update the plugin version (patch bump: 3.5.0 → 3.5.1, or minor: 3.5.0 → 3.6.0)
 - [ ] Update the `Description:` in the plugin header with new count

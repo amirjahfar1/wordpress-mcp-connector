@@ -411,7 +411,7 @@ class WMC_Advanced_Abilities {
 		// ---------- get-404-logs ----------
 		self::register( 'wmc/get-404-logs', array(
 			'label'       => 'Get 404 Error Logs',
-			'description' => 'List recent 404 errors tracked by WordPress (stored in transient/option)',
+			'description' => 'Addresses visitors asked for that do not exist, newest first: url, hits, ref (page with the link), time.',
 			'category'    => 'wp-content-manager',
 			'input_schema' => array(
 				'type' => 'object',
@@ -950,32 +950,7 @@ class WMC_Advanced_Abilities {
 	}
 
 	public static function manage_redirects( $input ) {
-		$action    = $input['action'];
-		$redirects = get_option( 'wmc_redirects', array() );
-
-		switch ( $action ) {
-			case 'list':
-				return array( 'success' => true, 'count' => count( $redirects ), 'redirects' => $redirects );
-			case 'add':
-				if ( empty( $input['from'] ) || empty( $input['to'] ) ) {
-					return array( 'success' => false, 'message' => 'Both from and to are required.' );
-				}
-				$from = '/' . ltrim( sanitize_text_field( $input['from'] ), '/' );
-				$redirects[ $from ] = array(
-					'to'   => esc_url_raw( $input['to'] ),
-					'type' => (int) ( $input['type'] ?? 301 ),
-					'added'=> current_time( 'Y-m-d H:i:s' ),
-				);
-				update_option( 'wmc_redirects', $redirects );
-				return array( 'success' => true, 'message' => "Redirect added: {$from} → " . $input['to'] );
-			case 'delete':
-				$from = '/' . ltrim( sanitize_text_field( $input['from'] ), '/' );
-				unset( $redirects[ $from ] );
-				update_option( 'wmc_redirects', $redirects );
-				return array( 'success' => true, 'message' => 'Redirect deleted' );
-			default:
-				return array( 'success' => false, 'message' => 'Unknown action' );
-		}
+		return WMC_Module_Redirects::tool( (array) $input );
 	}
 
 	public static function get_post_meta_all( $input ) {
@@ -1051,10 +1026,13 @@ class WMC_Advanced_Abilities {
 	}
 
 	public static function get_404_logs( $input ) {
-		$logs  = get_option( 'wmc_404_log', array() );
-		$limit = (int) ( $input['limit'] ?? 50 );
-		$logs  = array_slice( array_reverse( $logs ), 0, $limit );
-		return array( 'success' => true, 'count' => count( $logs ), 'logs' => $logs );
+		$logs   = array_reverse( array_values( WMC_Module_Redirects::missing() ) );
+		$logs   = array_slice( $logs, 0, (int) ( $input['limit'] ?? 50 ) );
+		$result = array( 'success' => true, 'count' => count( $logs ), 'logs' => $logs );
+		if ( ! WMC_Modules::on( 'redirects' ) ) {
+			$result['warning'] = 'The module "Redirects and missing pages" is switched off, so nothing new is recorded.';
+		}
+		return $result;
 	}
 
 	public static function manage_robots_txt( $input ) {
@@ -1410,7 +1388,7 @@ class WMC_Advanced_Abilities {
 	// ----------------------------------------------------------------
 
 	private static function permalink_disabled( $label, $op ) {
-		$url = admin_url( 'admin.php?page=wmc-settings' );
+		$url = admin_url( 'admin.php?page=wmc-settings&tab=tools' );
 		return array(
 			'success'      => false,
 			'disabled'     => true,
@@ -1638,28 +1616,6 @@ class WMC_Advanced_Abilities {
 }
 
 // ================================================================
-//  REDIRECT ENFORCER — runs on init if wmc_redirects option exists
-// ================================================================
-add_action( 'template_redirect', function() {
-	$redirects = get_option( 'wmc_redirects', array() );
-	if ( empty( $redirects ) ) return;
-	$current = '/' . ltrim( $_SERVER['REQUEST_URI'] ?? '', '/' );
-	$path    = strtok( $current, '?' );
-	// "/old-page" and "/old-page/" are the same page.
-	foreach ( array( $path, untrailingslashit( $path ), trailingslashit( $path ) ) as $candidate ) {
-		if ( isset( $redirects[ $candidate ] ) ) {
-			$found = $redirects[ $candidate ];
-			break;
-		}
-	}
-	if ( isset( $found ) ) {
-		$r = $found;
-		wp_redirect( $r['to'], $r['type'] ?? 301 );
-		exit;
-	}
-}, 1 );
-
-// ================================================================
 //  FAILED LOGIN TRACKER — logs to wp_options for get-login-attempts
 // ================================================================
 add_action( 'wp_login_failed', function( $username ) {
@@ -1672,22 +1628,6 @@ add_action( 'wp_login_failed', function( $username ) {
 	);
 	$attempts = array_slice( $attempts, -500 );
 	update_option( 'wmc_failed_logins', $attempts, false );
-} );
-
-// ================================================================
-//  404 TRACKER — logs to wp_options for get-404-logs
-// ================================================================
-add_action( 'wp', function() {
-	if ( ! is_404() ) return;
-	$logs   = get_option( 'wmc_404_log', array() );
-	$logs[] = array(
-		'url'  => $_SERVER['REQUEST_URI'] ?? '',
-		'ip'   => $_SERVER['REMOTE_ADDR'] ?? '',
-		'ref'  => $_SERVER['HTTP_REFERER'] ?? '',
-		'time' => current_time( 'Y-m-d H:i:s' ),
-	);
-	$logs = array_slice( $logs, -1000 );
-	update_option( 'wmc_404_log', $logs, false );
 } );
 
 // ================================================================
