@@ -37,6 +37,7 @@ class WMC_History {
 		'wmc/create-woo-tax-rate', 'wmc/delete-woo-tax-rate', 'wmc/create-woo-shipping-zone', 'wmc/delete-woo-shipping-zone', 'wmc/add-woo-shipping-method',
 		'wmc/rankmath-set-redirect', 'wmc/rankmath-delete-redirect',
 		'wmc/start-wp-cli-job', 'wmc/quarantine-file', 'wmc/restore-quarantined-file', 'wmc/optimize-images',
+		'wmc/theme-demo', 'wmc/theme-create-child',
 	);
 
 	public static function init() {
@@ -820,6 +821,7 @@ class WMC_History {
 		if ( in_array( $name, array( 'permalink_structure', 'category_base', 'tag_base', 'woocommerce_permalinks' ), true ) ) {
 			WMC_Site::refresh_permalinks();
 		}
+		WMC_Theme_Options::announce( $name ); // Themes write their styles only when their own save runs.
 		return true;
 	}
 

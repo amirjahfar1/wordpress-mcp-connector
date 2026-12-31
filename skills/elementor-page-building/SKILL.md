@@ -1,6 +1,6 @@
 ---
 name: elementor-page-building
-description: Build, change or restyle pages made with Elementor - new landing pages, editing texts, sections, columns, buttons, colors, fonts, templates, or replacing wording across pages. Not for WPBakery or block editor pages.
+description: Build, change or restyle pages made with Elementor - new landing pages, editing texts, sections, columns, buttons, colors, fonts, templates, the theme's ready-made blocks, or replacing wording across pages. Not for WPBakery or block editor pages.
 ---
 
 # Elementor pages
@@ -12,6 +12,8 @@ Start with `wmc/elementor-status`. For an existing page `wmc/inspect-post` must 
 | Task | Read |
 |---|---|
 | A new page or section | references/new-page.md |
+| Ready-made blocks from the theme or an addon | references/theme-blocks.md |
+| Theme options, header, footer, or a change that does not show | guide theme-customizing |
 | Grids, overlaps, gradients, hover effects, anything beyond plain sections | references/complex-design.md, after new-page.md |
 | Change an existing page, templates, wording across pages | references/change-page.md |
 

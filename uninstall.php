@@ -19,6 +19,9 @@ foreach ( is_multisite() ? get_sites( array( 'fields' => 'ids', 'number' => 0 ) 
 	delete_option( 'wmc_log_cleaned' );
 	delete_option( 'wmc_oauth_db' );
 	delete_option( 'wmc_signin' );
+	foreach ( array( 'wmc_block_index', 'wmc_demo_run', 'wmc_demo_before', 'wmc_demo_created', 'wmc_theme_notes' ) as $wmc_option ) {
+		delete_option( $wmc_option );
+	}
 	if ( $wmc_site ) {
 		restore_current_blog();
 	}

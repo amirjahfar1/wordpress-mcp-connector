@@ -3,7 +3,7 @@
  * Plugin Name: WordPress MCP Connector
  * Plugin URI: https://nextbrainsolutions.com
  * Description: Exposes WordPress, WooCommerce, Elementor, Rank Math and WPBakery abilities via Abilities API for MCP integration. Full control over WordPress, WooCommerce, files, database, advanced SEO (meta, Open Graph, Twitter Card, Schema, Sitemap, Redirects, Robots), security, backups, activity log, undo, permalink/slug management, and product importing from other WooCommerce stores.
- * Version: 3.17.0
+ * Version: 3.18.0
  * Requires PHP: 7.4
  * Author: Amir Ali
  * Author URI: https://nextbrainsolutions.com
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'WMC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WMC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'WMC_VERSION', '3.17.0' );
+define( 'WMC_VERSION', '3.18.0' );
 
 /**
  * Load the abilities and settings files
@@ -50,6 +50,7 @@ require_once WMC_PLUGIN_DIR . 'includes/seo-settings-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wpbakery-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/activity-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/elementor-abilities.php';
+require_once WMC_PLUGIN_DIR . 'includes/theme-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-content-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-terms-abilities.php';
 require_once WMC_PLUGIN_DIR . 'includes/wp-menus-abilities.php';

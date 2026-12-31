@@ -2,6 +2,35 @@
 
 ---
 
+## [3.18.0] - 2026-12-31
+
+The active theme: options, demo import and ready-made blocks, for any theme.
+
+Tested on WordPress 7.2 with NexSas 2.6 (Codestar options, One Click Demo Import 3.4, its real demo of 219 items from a copy on a test server), Twenty Twenty-Five and Ipsum. Redux was only tested with a stand-in. Not tested: Elementor Pro, other demo importers, a live host.
+
+Blocks were tested with the NexSas theme: all 395 blocks of its library arrived with every element and setting, fetched from a copy of the library on a test server. Also tested with an addon that only answers editor requests and with a theme that ships JSON files. Both tools are on by default.
+
+### Added
+- **Active theme**, a new group, on by default:
+  - `wmc/theme-inspect`: what the theme is made of; for one address, the header, footer and page options that really apply there; and a search for faults (missing plugins, lost widgets, errors, pictures on the theme maker's server).
+  - `wmc/theme-get-options`, `wmc/theme-set-options`: theme options of Codestar, Redux and the Customizer, also those of single pages. Names and values are checked, the theme rebuilds its styles, and the answer says whether the change shows.
+  - `wmc/theme-demo`: imports a demo of the theme without wp-admin, in slices; names what it replaced and can put it back. Asks for a backup on sites with content.
+  - `wmc/theme-create-child`: tries the child theme before switching, and handles styles that the parent writes into one folder and loads from another.
+  - `wmc/theme-save-note`: facts for later sessions.
+- **Guides:** `theme-customizing`, and `active-theme`, which the site writes itself: widgets, options, header, footer, blocks and notes of the theme in use.
+- The names of the theme's blocks are saved in the background when an AI client connects. A server that does not answer no longer empties that list.
+- `wmc/elementor-list-blocks`: the block libraries that the theme and addon plugins put into the Elementor editor, with search and categories.
+- `wmc/elementor-import-blocks`: inserts up to ten of those blocks into a page, or into a new draft, in one save. The theme's own code fetches them, so its licence rules stay in force. Pictures are copied to the media library; SVG only where the site allows it.
+- `wmc/elementor-apply-template` takes `element_id`, and copies a section of any other Elementor page.
+- Guide `references/theme-blocks.md`.
+
+### Fixed
+- Undo and `wmc/patch-option` changed theme options without the theme's styles following: the old colors stayed.
+
+Blocks that need a plugin which is off are refused with its widgets named. Elementor itself leaves those parts out without a word.
+
+---
+
 ## [3.17.0] - 2026-12-31
 
 Elementor: every setting of the 37 classic widgets and the container was tried one by one (2,221), plus pages of up to 1,176 elements, calls at the same time and wrong input. Tested with Elementor 4.4.6 (free) on WordPress 7.2, PHP 8.2 and MySQL 8.4. Not tested with Elementor Pro.

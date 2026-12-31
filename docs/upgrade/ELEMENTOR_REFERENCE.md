@@ -189,7 +189,17 @@ Sab `[T]`, Elementor 4.4.6 free.
 - Ek hi page par parallel saves: MySQL `GET_LOCK` parhne se pehle, `clean_post_cache` ke saath. Lock save ke baad khulta hai.
 - 1,176 elements ka ek save lagbhag 20 second (PHP bina opcache). Is ka aadha hissa Elementor ka apna `Document::save()` hai, is liye tabdeeliyan ek save mein.
 
-## 13. Phase 2 ke lazmi tests
+## 13. Themes ki block library (2026-12-31, 3.18.0)
+
+- Koi standard list nahi. Zyada tar themes aur addons `Elementor\TemplateLibrary\Source_Base` se apni class banate hain, lekin use `templates_manager` mein register nahi karte: `get_declared_classes()` se milti hai [T].
+- Editor ka Insert button Elementor ke ajax actions chalata hai (`elementor/ajax/register_actions`): ek list ke liye, ek block ke liye. Inko pakarne ke liye `WMC_Elementor_Requests` Ajax module ki jagah khara hota hai [T].
+- `get_data()` pictures khud media library mein lata hai, aur jo widget site par nahi use **bina bataye** chhor deta hai [C]. Is liye server ka asal jawab `http_response` filter se dekha jata hai.
+- SVG tab hi aata hai jab `elementor/files/allow_unfiltered_upload` ijazat de, warna grey placeholder [T].
+- Bohot si themes nakaam download ko khaali list ki shakal mein yaad rakhti hain; `get_library_data( true )` dobara lata hai [C].
+- Jo addons sirf apni REST ya admin-ajax se block dete hain wo is tareeqe se nahi milte.
+- Test script mein `$id`, `$pages`, `$page` global na rakhein: `setup_postdata()` unhe badal deta hai [T].
+
+## 14. Phase 2 ke lazmi tests
 
 Section 3, 4 aur 6 ki har row ka ek test. Khaas taur par:
 

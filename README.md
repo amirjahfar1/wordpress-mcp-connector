@@ -1,6 +1,6 @@
 # WordPress MCP Connector
 
-A WordPress plugin that gives Claude **280 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
+A WordPress plugin that gives Claude **288 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
@@ -133,6 +133,7 @@ Each skill is a short main file. Details are in `references/` and are read only 
 | Skill | What it covers |
 |---|---|
 | [`wordpress-content-editing`](skills/wordpress-content-editing/SKILL.md) | Posts, pages, images, categories, comments: which tool for which page |
+| [`theme-customizing`](skills/theme-customizing/SKILL.md) | Theme options, header, footer, child theme, demo import, for any theme |
 | [`elementor-page-building`](skills/elementor-page-building/SKILL.md) | New Elementor pages, changes, templates |
 | [`wpbakery-page-editing`](skills/wpbakery-page-editing/SKILL.md) | Edit WPBakery pages safely |
 | [`wordpress-seo`](skills/wordpress-seo/SKILL.md) | Rank Math, Yoast or no SEO plugin: titles, noindex, schema, redirects, slugs, alt text, audits, weekly report |
@@ -193,7 +194,20 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/seo-set-verification-code` | Save a Google, Bing, Yandex, Baidu or Pinterest verification code and check that it appears on the home page |
 | `wmc/seo-update-settings` | Change site-wide SEO settings and WooCommerce URL bases. `dry_run` first; keys that change public URLs need `confirm_url_change` |
 
-### Elementor (28, when Elementor is active)
+### Active theme (6)
+
+Works with whatever theme is active; nothing is written for single themes.
+
+| Tool | What it does |
+|---|---|
+| `wmc/theme-inspect` | What the theme, or one page of the site, is made of: header, footer, options that apply, widgets, demos, problems |
+| `wmc/theme-get-options` | Theme options with type, choices and conditions (Codestar, Redux, Customizer) |
+| `wmc/theme-set-options` | Change them, checked first; reports whether the change shows |
+| `wmc/theme-save-note` | Remember a fact about the theme for later sessions |
+| `wmc/theme-create-child` | Child theme, tried before switching |
+| `wmc/theme-demo` | Import a demo of the theme (One Click Demo Import), put settings back, repair |
+
+### Elementor (30, when Elementor is active)
 
 | Tool | What it does |
 |---|---|
@@ -207,6 +221,8 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/elementor-find-text` | Find words or links on all Elementor pages |
 | `wmc/elementor-get-kit` | Site colors and fonts |
 | `wmc/elementor-list-templates` | Saved templates |
+| `wmc/elementor-list-blocks` | Ready-made blocks in the library of the theme or an addon |
+| `wmc/elementor-import-blocks` | Insert those blocks into a page, with their pictures |
 | `wmc/elementor-export-page` | Page as Elementor JSON |
 | `wmc/elementor-build-page` | Create a whole page in one call |
 | `wmc/elementor-duplicate-page` | Copy a page as a draft |
@@ -220,7 +236,7 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/elementor-remove-element` | Remove an element |
 | `wmc/elementor-update-page-settings` | Title, status, layout, background |
 | `wmc/elementor-replace-text` | Replace words or links |
-| `wmc/elementor-apply-template` | Insert a template |
+| `wmc/elementor-apply-template` | Insert a template, or a section of another page |
 | `wmc/elementor-regenerate-css` | Rebuild generated styles |
 | `wmc/elementor-update-colors` | Site colors |
 | `wmc/elementor-update-fonts` | Site fonts |

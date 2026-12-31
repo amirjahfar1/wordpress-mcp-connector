@@ -38,6 +38,7 @@ class WMC_Admin {
 		'wp_media'       => array( 'content', 'Media' ),
 		'comments'       => array( 'content', 'Comments' ),
 		'wp_search'      => array( 'content', 'Search' ),
+		'theme'          => array( 'design', 'Active theme' ),
 		'elementor'      => array( 'design', 'Elementor' ),
 		'wpbakery'       => array( 'design', 'WPBakery' ),
 		'themes'         => array( 'design', 'Themes' ),

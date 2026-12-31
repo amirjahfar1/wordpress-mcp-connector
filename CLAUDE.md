@@ -19,7 +19,8 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 | `includes/class-wmc-history.php` | Records what abilities change, and undoes it |
 | `includes/class-wmc-log.php` | Call log and its database tables |
 | `includes/activity-abilities.php` | Activity and undo abilities; the shortest example of a module |
-| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, the settings checker (`-schema`), the safe save (`-doc`) and the design check (`-check`). Read `docs/upgrade/ELEMENTOR_REFERENCE.md` before changing them |
+| `includes/theme-abilities.php`, `includes/theme/` | The active theme: option frameworks (`-options`), what a page is made of (`-trace`), demo import (`-demo`). No code per theme, only per framework. The guide `active-theme` is written by `WMC_Theme::guide()` when it is read. Read `docs/upgrade/THEME_REFERENCE.md` before changing them |
+| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, the settings checker (`-schema`), the safe save (`-doc`), the design check (`-check`) and the block libraries of themes and addons (`-library`). Read `docs/upgrade/ELEMENTOR_REFERENCE.md` before changing them |
 | `mcp-adapter-lib/` | Unmodified MCP Adapter and schema library, see its README |
 
 ---

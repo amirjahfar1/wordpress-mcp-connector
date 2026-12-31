@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-schema.php';
 require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-doc.php';
 require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-check.php';
+require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-library.php';
 
 class WMC_Elementor {
 
@@ -40,7 +41,7 @@ class WMC_Elementor {
 					'design' => array( 'label' => 'Change Site Design', 'desc' => 'Site colors, fonts, buttons and layout. Affects every page.', 'badge' => 'write' ),
 					'native' => array( 'label' => 'Atomic Editor (Elementor\'s own tools)', 'desc' => 'Switches on the elementor/* tools of Elementor 4 for pages made with the new Atomic Editor.', 'badge' => 'write', 'default' => 0 ),
 				),
-				'prompt'  => 'Start with wmc/elementor-status. New page: wmc/elementor-get-kit for the site colors and fonts, then wmc/elementor-build-page with the whole page in one call (dry_run first when it is large). Existing page: wmc/elementor-inspect for element IDs, wmc/elementor-get-widget-schema for setting names, then wmc/elementor-update-elements, or wmc/elementor-edit-page to add, change and move in one save. Afterwards run wmc/elementor-check-page and fix its problems. Demanding layouts (grids, overlaps, gradients, hover effects): wmc/get-guide elementor-page-building, references/complex-design.md. Link colors and fonts to the site design ("global:primary") instead of repeating values. Always pass warnings on to the user. Elements marked atomic are edited with elementor/* tools only.',
+				'prompt'  => 'Start with wmc/elementor-status. New page: wmc/elementor-get-kit for the site colors and fonts, then wmc/elementor-build-page with the whole page in one call (dry_run first when it is large). Existing page: wmc/elementor-inspect for element IDs, wmc/elementor-get-widget-schema for setting names, then wmc/elementor-update-elements, or wmc/elementor-edit-page to add, change and move in one save. Ready-made blocks of the theme: wmc/elementor-list-blocks, then wmc/elementor-import-blocks. Afterwards run wmc/elementor-check-page and fix its problems. Demanding layouts (grids, overlaps, gradients, hover effects): wmc/get-guide elementor-page-building, references/complex-design.md. Link colors and fonts to the site design ("global:primary") instead of repeating values. Always pass warnings on to the user. Elements marked atomic are edited with elementor/* tools only.',
 			)
 		);
 		add_action( 'wmc_register_tools', array( self::class, 'register' ) );
@@ -147,6 +148,14 @@ class WMC_Elementor {
 		), array( 'find' ) );
 		self::tool( 'get-kit', 'Get Site Design', 'Site colors, fonts, button and layout settings, with the names to use as "global:name".', 'read' );
 		self::tool( 'list-templates', 'List Templates', 'Saved Elementor templates.', 'read', array( 'search' => array( 'type' => 'string' ), 'type' => array( 'type' => 'string' ) ) );
+		self::tool( 'list-blocks', 'List Theme Blocks', 'Ready-made blocks, sections and pages from the template library of the theme or an addon plugin: the same library the editor shows, without opening the editor. Also blocks the theme ships as files. Without source: the libraries of this site and their categories.', 'read', array(
+			'source'   => array( 'type' => 'string', 'description' => 'Library from an earlier answer.' ),
+			'search'   => array( 'type' => 'string', 'description' => 'Words in the title, category or tags, e.g. "pricing".' ),
+			'category' => array( 'type' => 'string' ),
+			'type'     => array( 'type' => 'string', 'description' => 'For example section or page.' ),
+			'page'     => array( 'type' => 'integer', 'minimum' => 1, 'default' => 1 ),
+			'refresh'  => array( 'type' => 'boolean', 'default' => false, 'description' => 'Fetch the list from the theme maker again.' ),
+		) );
 		self::tool( 'export-page', 'Export Page', 'A page or template as Elementor JSON, to keep or to import elsewhere.', 'read', array( 'post_id' => $post_id ), array( 'post_id' ) );
 
 		// Creating.
@@ -216,7 +225,13 @@ class WMC_Elementor {
 			'include_links' => array( 'type' => 'boolean', 'default' => false ),
 			'dry_run'       => array( 'type' => 'boolean', 'default' => true ),
 		), array( 'find', 'replace', 'post_ids' ) );
-		self::tool( 'apply-template', 'Apply Template', 'Insert a saved template into a page.', 'edit', array( 'post_id' => $post_id, 'template_id' => array( 'type' => 'integer', 'minimum' => 1 ) ) + $place, array( 'post_id', 'template_id' ) );
+		self::tool( 'import-blocks', 'Import Theme Blocks', 'Insert ready-made blocks of the theme or an addon into a page, as its Insert button in the editor does, with their pictures. Several blocks go in one call and one save, in the given order. Leave post_id out and give title for a new draft page.', 'edit', array(
+			'blocks'   => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => 10, 'items' => array( 'type' => 'string' ), 'description' => 'The "block" values from elementor-list-blocks.' ),
+			'post_id'  => $post_id,
+			'title'    => array( 'type' => 'string', 'description' => 'For a new page.' ),
+			'template' => array( 'type' => 'string', 'enum' => array( 'default', 'elementor_header_footer', 'elementor_canvas' ), 'description' => 'Layout of a new page.' ),
+		) + $place, array( 'blocks' ) );
+		self::tool( 'apply-template', 'Apply Template', 'Insert a saved template into a page. Also copies a section of another Elementor page: template_id is then that page, element_id the section.', 'edit', array( 'post_id' => $post_id, 'template_id' => array( 'type' => 'integer', 'minimum' => 1, 'description' => 'Template, or any Elementor page.' ), 'element_id' => array( 'type' => 'string', 'description' => 'Only this element of it. Default: everything.' ) ) + $place, array( 'post_id', 'template_id' ) );
 		self::tool( 'regenerate-css', 'Regenerate CSS', 'Rebuild the generated styles of one page, or of the whole site when post_id is left out. Use when a design looks outdated.', 'edit', array( 'post_id' => $post_id ) );
 		self::tool( 'remove-element', 'Remove Element', 'Remove an element and everything in it.', 'remove', array( 'post_id' => $post_id, 'element_id' => $element ), array( 'post_id', 'element_id' ) );
 
@@ -1104,6 +1119,143 @@ class WMC_Elementor {
 		return array( 'total' => count( $out ), 'templates' => $out );
 	}
 
+	public static function list_blocks( array $input ) {
+		$sources = WMC_Elementor_Library::sources();
+		if ( ! $sources ) {
+			return array( 'sources' => array(), 'message' => 'Neither the theme nor a plugin offers a block library that can be read here.', 'next_step' => 'wmc/elementor-list-templates shows saved templates. A JSON file from the theme maker can be added with wmc/elementor-import-page.' );
+		}
+		$refresh = ! empty( $input['refresh'] );
+		$search  = preg_split( '/\s+/', strtolower( trim( (string) ( $input['search'] ?? '' ) ) ), -1, PREG_SPLIT_NO_EMPTY );
+		$wanted  = strtolower( (string) ( $input['category'] ?? '' ) );
+		$type    = strtolower( (string) ( $input['type'] ?? '' ) );
+		if ( empty( $input['source'] ) && ! $search && '' === $wanted ) {
+			$out = array();
+			foreach ( $sources as $id => $source ) {
+				$items = WMC_Elementor_Library::items( $id, $refresh );
+				if ( is_wp_error( $items ) ) {
+					$out[] = array( 'source' => $id, 'title' => $source['title'], 'error' => $items->get_error_message() );
+					continue;
+				}
+				$categories = array_count_values( array_merge( array(), ...array_map( function ( $item ) {
+					return array_unique( explode( ', ', $item['category'] ?? '' ) );
+				}, $items ) ) );
+				unset( $categories[''] );
+				arsort( $categories );
+				$out[] = array(
+					'source'     => $id,
+					'title'      => $source['title'],
+					'from'       => $source['package'],
+					'blocks'     => count( $items ),
+					'types'      => (object) array_count_values( array_filter( array_column( $items, 'type' ) ) ),
+					'categories' => (object) array_slice( $categories, 0, 60, true ),
+				) + ( $items ? array() : array( 'note' => 'elementor' === $id ? 'Empty. Elementor gives its own blocks only after its account is connected in the editor.' : 'Empty. The theme may need its licence activated, or its server did not answer.' ) );
+			}
+			return array( 'sources' => $out, 'next_step' => 'Ask for blocks with source and search or category, then wmc/elementor-import-blocks.' );
+		}
+		$found  = array();
+		$errors = array();
+		foreach ( empty( $input['source'] ) ? array_keys( $sources ) : array( sanitize_key( $input['source'] ) ) as $id ) {
+			$items = WMC_Elementor_Library::items( $id, $refresh );
+			if ( is_wp_error( $items ) ) {
+				$errors[] = $items;
+				continue;
+			}
+			foreach ( $items as $item ) {
+				$text = strtolower( implode( ' ', array( $item['title'], $item['category'] ?? '', $item['tags'] ?? '' ) ) );
+				$fits = ( '' === $type || strtolower( $item['type'] ?? '' ) === $type ) && ( '' === $wanted || in_array( $wanted, explode( ', ', strtolower( $item['category'] ?? '' ) ), true ) );
+				foreach ( $search as $word ) {
+					$fits = $fits && false !== strpos( $text, $word );
+				}
+				if ( $fits ) {
+					unset( $item['tags'] );
+					$found[] = $item;
+				}
+			}
+		}
+		if ( ! $found && $errors ) {
+			return $errors[0];
+		}
+		$page = (int) ( $input['page'] ?? 1 );
+		return array(
+			'total'     => count( $found ),
+			'blocks'    => array_slice( $found, ( $page - 1 ) * 50, 50 ),
+			'more'      => max( 0, count( $found ) - $page * 50 ),
+			'next_step' => $found ? 'Show the user the preview links when they should choose. Insert with wmc/elementor-import-blocks.' : 'Nothing fits. Call this without parameters to see the categories.',
+		);
+	}
+
+	public static function import_blocks( array $input ) {
+		$new = empty( $input['post_id'] );
+		if ( $new ) {
+			if ( ! WMC_Tool::enabled( 'elementor', 'create' ) ) {
+				return WMC_Tool::disabled( 'Creating Elementor pages' );
+			}
+			if ( '' === trim( (string) ( $input['title'] ?? '' ) ) ) {
+				return WMC_Tool::error( 'wmc_no_title', 'A new page needs a title.', 'add title, or post_id to insert into an existing page.' );
+			}
+			$doc = self::create( sanitize_text_field( $input['title'] ), 'page', 'draft' );
+			$id  = is_wp_error( $doc ) ? 0 : $doc->id;
+		} else {
+			// Checked before anything is downloaded; the page is opened again for the change.
+			$doc = WMC_Elementor_Doc::open( $input['post_id'] );
+			$id  = (int) $input['post_id'];
+			$place = is_wp_error( $doc ) ? $doc : $doc->place( $input );
+			WMC_Elementor_Doc::unlock();
+			if ( is_wp_error( $place ) ) {
+				return $place;
+			}
+		}
+		if ( is_wp_error( $doc ) ) {
+			return $doc;
+		}
+
+		// Pictures are downloaded one by one.
+		wp_raise_memory_limit( 'admin' );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		$document = \Elementor\Plugin::$instance->documents->get( $id, false );
+		$blocks   = array();
+		foreach ( $input['blocks'] as $block ) {
+			$fetched = WMC_Elementor_Library::fetch( $block, $id, function ( $element ) use ( $document ) {
+				return self::import_element( $element, $document );
+			} );
+			if ( is_wp_error( $fetched ) ) {
+				return $new ? self::abandon( $doc, $fetched ) : $fetched;
+			}
+			$blocks[ $block ][] = $fetched;
+		}
+
+		$add = function ( $doc ) use ( $input, $blocks ) {
+			$place = $doc->place( $input );
+			if ( is_wp_error( $place ) ) {
+				return $place;
+			}
+			$done = array();
+			foreach ( $input['blocks'] as $block ) {
+				$fetched = array_shift( $blocks[ $block ] );
+				$placed  = $doc->insert( $place, $fetched['elements'] );
+				if ( is_wp_error( $placed ) ) {
+					return $placed;
+				}
+				$place[1]     += count( $fetched['elements'] );
+				$doc->warnings = array_merge( $doc->warnings, $fetched['warnings'] );
+				$count         = 0;
+				$doc->walk( function () use ( &$count ) {
+					++$count;
+				}, $fetched['elements'] );
+				$done[] = array( 'block' => $block, 'element_ids' => array_column( $fetched['elements'], 'id' ), 'elements' => $count );
+			}
+			return array( 'imported' => $done, 'next_step' => 'The texts, numbers and names are the theme\'s samples: read them with wmc/elementor-inspect and replace them with wmc/elementor-update-elements.' );
+		};
+		if ( ! $new ) {
+			return self::edit( array_diff_key( $input, array( 'dry_run' => 1 ) ), $add );
+		}
+		$added = $add( $doc );
+		$saved = is_wp_error( $added ) ? $added : $doc->save( true, isset( $input['template'] ) ? array( 'template' => $input['template'] ) : null );
+		return is_wp_error( $saved ) ? self::abandon( $doc, $saved ) : self::result( $doc, array( 'created' => true ) + $added );
+	}
+
 	public static function save_template( array $input ) {
 		$doc = WMC_Elementor_Doc::open( $input['post_id'] );
 		if ( is_wp_error( $doc ) ) {
@@ -1141,6 +1293,14 @@ class WMC_Elementor {
 		if ( ! $template->elements ) {
 			return WMC_Tool::error( 'wmc_empty', 'This template has no elements.' );
 		}
+		if ( ! empty( $input['element_id'] ) ) {
+			$part = $template->find( $input['element_id'] );
+			if ( ! $part ) {
+				return $template->not_found( $input['element_id'] );
+			}
+			$template->elements = array( $part );
+		}
+		WMC_Elementor_Doc::unlock(); // Only read; two calls copying from each other's page must not wait for one another.
 		return self::edit( $input, function ( $doc ) use ( $input, $template ) {
 			$place = $doc->place( $input );
 			if ( is_wp_error( $place ) ) {

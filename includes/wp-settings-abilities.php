@@ -639,6 +639,7 @@ class WMC_WP_Settings {
 		update_option( $name, $new );
 		wp_cache_delete( $name, 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
+		WMC_Theme_Options::announce( $name );
 		$stored = self::stored( $name );
 		$now    = $stored ? maybe_unserialize( $stored->option_value ) : null;
 		$out   += array( 'changed' => $now !== $old );

@@ -190,7 +190,7 @@ Mobile, keyboard aur dark admin colors par bhi check. React build ki zaroorat na
 
 ## 7. Phases
 
-**Status (2026-12-31):** Phase 1 (3.12.0), Phase 2 (3.13.0), WordPress core tools (3.14.0) aur naya UI, connections, OAuth sign-in aur pehle modules (3.15.0) ka code aur tests mukammal. Sab ka release baaki. Baaki kaam: Gutenberg, Elementor Pro, ACF, WPForms, asli WPBakery.
+**Status (2026-12-31):** Phase 1 (3.12.0), Phase 2 (3.13.0), WordPress core tools (3.14.0) aur naya UI, connections, OAuth sign-in aur pehle modules (3.15.0) ka code aur tests mukammal. Sab ka release baaki. Theme module (options, demo import, child theme, blocks) 3.18.0 mein, dekho [THEME_REFERENCE.md](THEME_REFERENCE.md). Baaki kaam: Gutenberg, Elementor Pro, ACF, WPForms, asli WPBakery.
 
 Har phase apna release hai aur akela kaam ka hai.
 

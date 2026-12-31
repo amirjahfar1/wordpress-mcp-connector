@@ -51,6 +51,7 @@ class WMC_Guide {
 		'site'      => 'site-maintenance',
 		'developer' => 'site-maintenance/references/developer-tools.md',
 		'elementor' => 'elementor-page-building',
+		'theme'     => 'theme-customizing',
 		'wpbakery'  => 'wpbakery-page-editing',
 		'history'   => 'undo-and-activity',
 		'security'  => 'site-maintenance/references/security-check.md',
@@ -80,6 +81,14 @@ class WMC_Guide {
 		'wmc/posts-missing-seo'       => 'posts pages products without missing meta description title keyword',
 		'wmc/elementor-add-elements'  => 'add new section widget block to existing page',
 		'wmc/elementor-move-element'  => 'order sections',
+		'wmc/theme-inspect'           => 'which header footer template does this page use theme widgets problem broken missing required plugins',
+		'wmc/theme-get-options'       => 'theme option panel color logo header footer typography font preloader button setting codestar redux customizer',
+		'wmc/theme-set-options'       => 'theme option panel color logo header footer typography font preloader button setting codestar redux customizer',
+		'wmc/theme-demo'              => 'demo import one click sample content starter site template install demo data',
+		'wmc/theme-create-child'      => 'child theme custom code safe update',
+		'wmc/theme-save-note'         => 'remember note learned',
+		'wmc/elementor-list-blocks'   => 'theme library ready made block section demo design kit addon premade prebuilt template',
+		'wmc/elementor-import-blocks' => 'theme library ready made block section demo design kit addon premade prebuilt template insert add',
 		'wmc/elementor-edit-page'     => 'redesign restructure rework existing page several changes at once',
 		'wmc/elementor-check-page'    => 'review design quality accessibility contrast mobile phone responsive looks bad audit',
 		'wmc/elementor-list-choices'  => 'icon name font awesome google font animation effect',
@@ -160,7 +169,7 @@ class WMC_Guide {
 	}
 
 	private static function builder_line() {
-		$lines = array();
+		$lines = array( 'Design work: read guide active-theme first.' );
 		if ( defined( 'ELEMENTOR_VERSION' ) ) {
 			$lines[] = 'Elementor pages: only wmc/elementor-* tools.';
 		}
@@ -548,6 +557,7 @@ class WMC_Guide {
 			}
 			$list[ $name ] = dirname( $file );
 		}
+		$list['active-theme'] = ''; // Not a folder: written by WMC_Theme when it is read.
 		return $list;
 	}
 
@@ -566,13 +576,19 @@ class WMC_Guide {
 		}
 		if ( '' === $name ) {
 			$list = array();
-			foreach ( $guides as $guide => $folder ) {
+			foreach ( array_filter( $guides ) as $guide => $folder ) {
 				$list[ $guide ] = preg_match( '#^description:\s*(.+)$#m', self::split( $folder . '/SKILL.md' )[0], $found ) ? trim( $found[1] ) : '';
 			}
+			$list['active-theme'] = 'What the theme of this site is made of: option stores, header and footer, widgets, ready-made blocks, notes. Read it before design work.';
 			return array( 'guides' => $list );
 		}
 		if ( ! isset( $guides[ $name ] ) ) {
 			return WMC_Tool::error( 'wmc_not_found', 'There is no guide "' . $name . '" for this site.', 'use one of: ' . implode( ', ', array_keys( $guides ) ) . '.' );
+		}
+		if ( 'active-theme' === $name ) {
+			$part = basename( str_replace( array( '\\', '.md' ), array( '/', '' ), $file ) );
+			$text = WMC_Theme::guide( 'SKILL' === $part ? '' : $part );
+			return '' !== $text ? array( 'guide' => $name, 'text' => $text ) : WMC_Tool::error( 'wmc_not_found', 'The guide active-theme has no file "' . $file . '".', 'use references/widgets.md or references/options.md.' );
 		}
 		$files = array();
 		foreach ( (array) glob( $guides[ $name ] . '/references/*.md' ) as $path ) {
