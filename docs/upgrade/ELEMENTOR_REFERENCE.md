@@ -175,7 +175,21 @@ Docs ke 270 pages mein V4 ka data format **kahin nahi likha**. Ye code aur test 
 
 Purani cheezein jin par bharosa nahi: Schemes, `elementor-column-wrap`, `.elementor-widget-container`, Swiper 5.
 
-## 12. Phase 2 ke lazmi tests
+## 12. Stress test se kya pata chala (2026-12-31, 3.17.0)
+
+Sab `[T]`, Elementor 4.4.6 free.
+
+- `SWITCHER` aur `POPOVER_TOGGLE` ka `return_value` aksar control mein nahi likha hota; default `yes` hai.
+- Container ki settings `content` tab mein nahi, `layout` tab mein hain.
+- Gradient ko dono rang chahiye, warna CSS mein kuch nahi likha jata.
+- Animation ke naam control ke `options` mein nahi, control class ke `get_animations()` mein hain. Icon ke naam `assets/lib/font-awesome/json/*.json` ki keys hain.
+- Unit `custom` par value jaisi hai waisi likhi jati hai. Alag alag units isi se mumkin hain; sada `0` ke bajaye `0px`, warna `calc()` toot jata hai.
+- Container ke `css_filters_*` sirf background overlay par lagte hain.
+- Phone par har container 100% chora hai jab tak `width_mobile` na ho.
+- Ek hi page par parallel saves: MySQL `GET_LOCK` parhne se pehle, `clean_post_cache` ke saath. Lock save ke baad khulta hai.
+- 1,176 elements ka ek save lagbhag 20 second (PHP bina opcache). Is ka aadha hissa Elementor ka apna `Document::save()` hai, is liye tabdeeliyan ek save mein.
+
+## 13. Phase 2 ke lazmi tests
 
 Section 3, 4 aur 6 ki har row ka ek test. Khaas taur par:
 

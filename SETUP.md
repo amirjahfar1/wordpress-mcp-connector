@@ -2,7 +2,7 @@
 
 This guide walks you through connecting Claude to your WordPress site, step by step. No technical knowledge is needed.
 
-1. **Install the plugin** on your website. It gives Claude up to 277 tools to control it.
+1. **Install the plugin** on your website. It gives Claude up to 280 tools to control it.
 2. **Connect your app.** Claude's website, desktop app and phone app connect by signing in. Claude Code, Cursor and VS Code need one command or a few lines of config.
 
 Only a site that runs on your own computer, used with Claude Desktop, also needs Node.js: see [the last part](#only-for-claude-desktop-with-a-local-site-nodejs).

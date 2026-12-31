@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-schema.php';
 require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-doc.php';
+require_once WMC_PLUGIN_DIR . 'includes/elementor/class-wmc-elementor-check.php';
 
 class WMC_Elementor {
 
@@ -39,7 +40,7 @@ class WMC_Elementor {
 					'design' => array( 'label' => 'Change Site Design', 'desc' => 'Site colors, fonts, buttons and layout. Affects every page.', 'badge' => 'write' ),
 					'native' => array( 'label' => 'Atomic Editor (Elementor\'s own tools)', 'desc' => 'Switches on the elementor/* tools of Elementor 4 for pages made with the new Atomic Editor.', 'badge' => 'write', 'default' => 0 ),
 				),
-				'prompt'  => 'Start with wmc/elementor-status. New page: wmc/elementor-get-kit for the site colors and fonts, then wmc/elementor-build-page with the whole page in one call (dry_run first when it is large). Existing page: wmc/elementor-inspect for element IDs, wmc/elementor-get-widget-schema for setting names, then wmc/elementor-update-elements. Link colors and fonts to the site design ("global:primary") instead of repeating values. Always pass warnings on to the user. Elements marked atomic are edited with elementor/* tools only.',
+				'prompt'  => 'Start with wmc/elementor-status. New page: wmc/elementor-get-kit for the site colors and fonts, then wmc/elementor-build-page with the whole page in one call (dry_run first when it is large). Existing page: wmc/elementor-inspect for element IDs, wmc/elementor-get-widget-schema for setting names, then wmc/elementor-update-elements, or wmc/elementor-edit-page to add, change and move in one save. Afterwards run wmc/elementor-check-page and fix its problems. Demanding layouts (grids, overlaps, gradients, hover effects): wmc/get-guide elementor-page-building, references/complex-design.md. Link colors and fonts to the site design ("global:primary") instead of repeating values. Always pass warnings on to the user. Elements marked atomic are edited with elementor/* tools only.',
 			)
 		);
 		add_action( 'wmc_register_tools', array( self::class, 'register' ) );
@@ -71,7 +72,11 @@ class WMC_Elementor {
 				'permission'  => array( self::class, 'design' === $toggle ? 'can_design' : 'can_edit' ),
 				'execute'     => function ( array $input ) use ( $slug ) {
 					WMC_Elementor_Schema::boot();
-					return call_user_func( array( self::class, str_replace( '-', '_', $slug ) ), $input );
+					try {
+						return call_user_func( array( self::class, str_replace( '-', '_', $slug ) ), $input );
+					} finally {
+						WMC_Elementor_Doc::unlock();
+					}
 				},
 			)
 		);
@@ -98,7 +103,7 @@ class WMC_Elementor {
 		$settings = array(
 			'type'                 => 'object',
 			'additionalProperties' => true,
-			'description'          => 'Setting name to value. Short forms work: "20px", "10px 20px", 50, true, "https://...", "fas fa-star", "global:primary". Add _tablet or _mobile to a responsive name. null resets a setting.',
+			'description'          => 'Setting name to value. Short forms work: "20px", "10px 20px", 50, true, "https://...", "fas fa-star", "global:primary", and CSS such as background "linear-gradient(135deg, #111, #f05)", border "1px solid #eee", box_shadow "0 4px 20px rgba(0,0,0,.1)". Add _tablet or _mobile to a responsive name. null resets a setting.',
 		);
 		$elements = array(
 			'type'        => 'array',
@@ -127,7 +132,13 @@ class WMC_Elementor {
 			'type'    => array( 'type' => 'string', 'description' => 'Widget name, "container", "page" (page settings) or "site" (site design).' ),
 			'section' => array( 'type' => 'string', 'description' => 'Section name from an earlier answer.' ),
 			'search'  => array( 'type' => 'string', 'description' => 'Part of a setting name or label, e.g. "padding".' ),
+			'page'    => array( 'type' => 'integer', 'minimum' => 1, 'default' => 1, 'description' => 'Next page when "more" is above 0.' ),
 		), array( 'type' ) );
+		self::tool( 'list-choices', 'Find Icon, Font or Animation', 'Search the names of icons (Font Awesome), fonts, entrance animations and hover animations that can be used in settings.', 'read', array(
+			'kind'   => array( 'type' => 'string', 'enum' => array( 'icon', 'font', 'animation', 'hover_animation', 'exit_animation' ) ),
+			'search' => array( 'type' => 'string', 'description' => 'Part of the name, e.g. "arrow". Needed for icons and fonts.' ),
+		), array( 'kind' ) );
+		self::tool( 'check-page', 'Check Page Design', 'Review a page for design and accessibility mistakes: hard to read colors, sizes too large for phones, missing alt texts, sample texts, headings, broken links to site colors. Names the element and the fix. Changes nothing.', 'read', array( 'post_id' => $post_id ), array( 'post_id' ) );
 		self::tool( 'find-text', 'Find Text', 'Find words or links in one page or in all Elementor pages and templates.', 'read', array(
 			'find'          => array( 'type' => 'string', 'minLength' => 2 ),
 			'post_ids'      => array( 'type' => 'array', 'items' => array( 'type' => 'integer' ), 'description' => 'Default: all.' ),
@@ -175,6 +186,26 @@ class WMC_Elementor {
 			),
 			'dry_run' => $dry_run,
 		), array( 'post_id', 'changes' ) );
+		self::tool( 'edit-page', 'Edit Page in One Save', 'Several changes to one page, done in order and saved once: add, update, move and duplicate elements. All or nothing. Much faster than separate calls, and one undo takes it all back.', 'edit', array(
+			'post_id'    => $post_id,
+			'operations' => array(
+				'type'     => 'array',
+				'minItems' => 1,
+				'maxItems' => 100,
+				'items'    => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'required'             => array( 'action' ),
+					'properties'           => array(
+						'action'     => array( 'type' => 'string', 'enum' => array( 'add', 'update', 'move', 'duplicate' ) ),
+						'element_id' => array( 'type' => 'string', 'description' => 'For update, move and duplicate.' ),
+						'settings'   => array( 'description' => 'For update.' ) + $settings,
+						'elements'   => array( 'description' => 'For add; same form as in elementor-build-page.' ) + $elements,
+					) + $place,
+				),
+			),
+			'dry_run'    => $dry_run,
+		), array( 'post_id', 'operations' ) );
 		self::tool( 'move-element', 'Move Element', 'Move an element with everything in it to another place on the page.', 'edit', array( 'post_id' => $post_id, 'element_id' => $element ) + $place, array( 'post_id', 'element_id' ) );
 		self::tool( 'duplicate-element', 'Duplicate Element', 'Copy an element with everything in it, right after itself or at a chosen place.', 'edit', array( 'post_id' => $post_id, 'element_id' => $element ) + $place, array( 'post_id', 'element_id' ) );
 		self::tool( 'update-page-settings', 'Update Page Settings', 'Page title, status, layout template, background, hiding the title. Names: elementor-get-widget-schema with type "page". Only what you send changes.', 'edit', array( 'post_id' => $post_id, 'settings' => $settings, 'dry_run' => $dry_run ), array( 'post_id', 'settings' ) );
@@ -441,7 +472,55 @@ class WMC_Elementor {
 		if ( WMC_Elementor_Schema::is_atomic( $stack ) ) {
 			return WMC_Tool::error( 'wmc_atomic', '"' . $name . '" belongs to the new Atomic Editor.', 'use elementor/get-widget-schemas and elementor/build-composition.' );
 		}
-		return array( 'type' => $name ) + WMC_Elementor_Schema::describe( $stack, (string) ( $input['search'] ?? '' ), (string) ( $input['section'] ?? '' ) );
+		return array( 'type' => $name ) + WMC_Elementor_Schema::describe( $stack, (string) ( $input['search'] ?? '' ), (string) ( $input['section'] ?? '' ), max( 1, (int) ( $input['page'] ?? 1 ) ) );
+	}
+
+	public static function list_choices( array $input ) {
+		$kind = $input['kind'];
+		if ( 'icon' === $kind ) {
+			$names = array();
+			foreach ( WMC_Elementor_Schema::icons() as $prefix => $icons ) {
+				foreach ( $icons as $icon ) {
+					$names[] = $prefix . ' fa-' . $icon;
+				}
+			}
+		} elseif ( 'font' === $kind ) {
+			$names = array_keys( \Elementor\Fonts::get_fonts() );
+		} else {
+			$names = WMC_Elementor_Schema::animations( $kind );
+		}
+		foreach ( preg_split( '/[\s-]+/', (string) ( $input['search'] ?? '' ), -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+			$names = array_values( array_filter( $names, function ( $name ) use ( $word ) {
+				return false !== stripos( $name, $word );
+			} ) );
+		}
+		$out = array( 'total' => count( $names ), 'names' => array_slice( $names, 0, 100 ) );
+		if ( count( $names ) > 100 ) {
+			$out['more'] = 'Only 100 are shown; use search.';
+		} elseif ( ! $names ) {
+			$out['more'] = 'Nothing has this in its name. Try another word.';
+		}
+		return $out;
+	}
+
+	public static function check_page( array $input ) {
+		$doc = WMC_Elementor_Doc::read( $input['post_id'] );
+		if ( is_wp_error( $doc ) ) {
+			return $doc;
+		}
+		$issues   = WMC_Elementor_Check::run( $doc );
+		$problems = count( array_filter( $issues, function ( $issue ) {
+			return 'problem' === $issue['level'];
+		} ) );
+		return array(
+			'post_id'   => $doc->id,
+			'elements'  => $doc->count(),
+			'problems'  => $problems,
+			'hints'     => count( $issues ) - $problems,
+			'issues'    => array_slice( $issues, 0, 80 ),
+			'not_seen'  => 'This reads the settings only. Overlaps, theme styles and text on images need a look in a browser, on desktop and phone width.',
+			'next_step' => $problems ? 'Fix the problems with one wmc/elementor-edit-page call.' : '',
+		);
 	}
 
 	// ------------------------------------------------------------------
@@ -676,82 +755,124 @@ class WMC_Elementor {
 
 	public static function add_elements( array $input ) {
 		return self::edit( $input, function ( $doc ) use ( $input ) {
-			$place = $doc->place( $input );
-			if ( is_wp_error( $place ) ) {
-				return $place;
-			}
-			$new = $doc->build( $input['elements'] );
-			if ( is_wp_error( $new ) ) {
-				return $new;
-			}
-			$placed = $doc->insert( $place, $new );
-			return is_wp_error( $placed ) ? $placed : array( 'added' => array_column( $new, 'id' ) );
+			return self::do_add( $doc, $input );
 		} );
+	}
+
+	private static function do_add( $doc, array $input ) {
+		$place = $doc->place( $input );
+		if ( is_wp_error( $place ) ) {
+			return $place;
+		}
+		$new = $doc->build( $input['elements'] );
+		if ( is_wp_error( $new ) ) {
+			return $new;
+		}
+		$placed = $doc->insert( $place, $new );
+		return is_wp_error( $placed ) ? $placed : array( 'added' => array_column( $new, 'id' ) );
 	}
 
 	public static function update_elements( array $input ) {
 		return self::edit( $input, function ( $doc ) use ( $input ) {
-			$errors = array();
-			$done   = array();
-			foreach ( $input['changes'] as $change ) {
-				$ok = $doc->change( $change['element_id'], $change['settings'] );
-				if ( true !== $ok ) {
-					$errors[] = $ok;
-				} else {
-					$done[] = $change['element_id'];
-				}
-			}
-			if ( $errors ) {
-				return WMC_Tool::error( 'wmc_invalid_changes', 'Nothing was saved. Fix these: ' . implode( ' ', $errors ), 'read the setting names with wmc/elementor-get-widget-schema.' );
-			}
-			return array( 'updated' => $done );
+			return self::do_update( $doc, $input['changes'] );
 		} );
+	}
+
+	private static function do_update( $doc, array $changes ) {
+		$errors = array();
+		$done   = array();
+		foreach ( $changes as $change ) {
+			$ok = $doc->change( $change['element_id'], $change['settings'] );
+			if ( true !== $ok ) {
+				$errors[] = $ok;
+			} else {
+				$done[] = $change['element_id'];
+			}
+		}
+		if ( $errors ) {
+			return WMC_Tool::error( 'wmc_invalid_changes', 'Nothing was saved. Fix these: ' . implode( ' ', $errors ), 'read the setting names with wmc/elementor-get-widget-schema.' );
+		}
+		return array( 'updated' => $done );
 	}
 
 	public static function move_element( array $input ) {
 		return self::edit( $input, function ( $doc ) use ( $input ) {
-			$id   = $input['element_id'];
-			$path = $doc->path( $id );
-			if ( null === $path ) {
-				return $doc->not_found( $id );
-			}
-			$element = $doc->at( $path );
-			$target  = $input['before_id'] ?? ( $input['after_id'] ?? ( $input['parent_id'] ?? '' ) );
-			if ( $target && null !== $doc->path( $target, array( $element ) ) ) {
-				return WMC_Tool::error( 'wmc_inside_itself', 'An element cannot be moved into or next to itself.' );
-			}
-			if ( count( $path ) > 1 ) {
-				$parent = $doc->at( array_slice( $path, 0, -1 ) );
-				if ( 'widget' === $parent['elType'] ) {
-					return WMC_Tool::error( 'wmc_panel', 'This is a panel of "' . $parent['widgetType'] . '" and stays with its item.', 'reorder the items with wmc/elementor-update-elements instead.' );
-				}
-			}
-			$doc->detach( $path );
-			$place = $doc->place( $input );
-			if ( is_wp_error( $place ) ) {
-				return $place;
-			}
-			$placed = $doc->insert( $place, array( $element ) );
-			return is_wp_error( $placed ) ? $placed : array( 'moved' => $id );
+			return self::do_move( $doc, $input );
 		} );
+	}
+
+	private static function do_move( $doc, array $input ) {
+		$id   = $input['element_id'];
+		$path = $doc->path( $id );
+		if ( null === $path ) {
+			return $doc->not_found( $id );
+		}
+		$element = $doc->at( $path );
+		$target  = $input['before_id'] ?? ( $input['after_id'] ?? ( $input['parent_id'] ?? '' ) );
+		if ( $target && null !== $doc->path( $target, array( $element ) ) ) {
+			return WMC_Tool::error( 'wmc_inside_itself', 'An element cannot be moved into or next to itself.' );
+		}
+		if ( count( $path ) > 1 ) {
+			$parent = $doc->at( array_slice( $path, 0, -1 ) );
+			if ( 'widget' === $parent['elType'] ) {
+				return WMC_Tool::error( 'wmc_panel', 'This is a panel of "' . $parent['widgetType'] . '" and stays with its item.', 'reorder the items with wmc/elementor-update-elements instead.' );
+			}
+		}
+		$doc->detach( $path );
+		$place = $doc->place( $input );
+		if ( is_wp_error( $place ) ) {
+			return $place;
+		}
+		$placed = $doc->insert( $place, array( $element ) );
+		return is_wp_error( $placed ) ? $placed : array( 'moved' => $id );
 	}
 
 	public static function duplicate_element( array $input ) {
 		return self::edit( $input, function ( $doc ) use ( $input ) {
-			$element = $doc->find( $input['element_id'] );
-			if ( ! $element ) {
-				return $doc->not_found( $input['element_id'] );
+			return self::do_duplicate( $doc, $input );
+		} );
+	}
+
+	private static function do_duplicate( $doc, array $input ) {
+		$element = $doc->find( $input['element_id'] );
+		if ( ! $element ) {
+			return $doc->not_found( $input['element_id'] );
+		}
+		if ( ! array_intersect_key( $input, array_flip( array( 'parent_id', 'position', 'before_id', 'after_id' ) ) ) ) {
+			$input['after_id'] = $input['element_id'];
+		}
+		$place = $doc->place( $input );
+		if ( is_wp_error( $place ) ) {
+			return $place;
+		}
+		$copy   = WMC_Elementor_Doc::with_new_ids( $element );
+		$placed = $doc->insert( $place, array( $copy ) );
+		return is_wp_error( $placed ) ? $placed : array( 'copy_id' => $copy['id'] );
+	}
+
+	/** Several operations, one save. */
+	public static function edit_page( array $input ) {
+		return self::edit( $input, function ( $doc ) use ( $input ) {
+			$done = array();
+			foreach ( array_values( $input['operations'] ) as $index => $operation ) {
+				$action = $operation['action'];
+				$needs  = 'add' === $action ? array( 'elements' ) : ( 'update' === $action ? array( 'element_id', 'settings' ) : array( 'element_id' ) );
+				foreach ( $needs as $key ) {
+					if ( empty( $operation[ $key ] ) ) {
+						return WMC_Tool::error( 'wmc_missing', 'operations[' . $index . ']: "' . $action . '" needs ' . $key . '. Nothing was saved.' );
+					}
+				}
+				if ( 'update' === $action ) {
+					$result = self::do_update( $doc, array( $operation ) );
+				} else {
+					$result = call_user_func( array( self::class, 'do_' . $action ), $doc, $operation );
+				}
+				if ( is_wp_error( $result ) ) {
+					return new WP_Error( $result->get_error_code(), 'operations[' . $index . '] (' . $action . '), so nothing was saved: ' . $result->get_error_message() );
+				}
+				$done[] = array( 'action' => $action ) + $result;
 			}
-			if ( ! array_intersect_key( $input, array_flip( array( 'parent_id', 'position', 'before_id', 'after_id' ) ) ) ) {
-				$input['after_id'] = $input['element_id'];
-			}
-			$place = $doc->place( $input );
-			if ( is_wp_error( $place ) ) {
-				return $place;
-			}
-			$copy   = WMC_Elementor_Doc::with_new_ids( $element );
-			$placed = $doc->insert( $place, array( $copy ) );
-			return is_wp_error( $placed ) ? $placed : array( 'copy_id' => $copy['id'] );
+			return array( 'done' => $done );
 		} );
 	}
 
@@ -938,6 +1059,7 @@ class WMC_Elementor {
 		$results = array();
 		$atomic  = false;
 		foreach ( array_unique( array_map( 'intval', $input['post_ids'] ) ) as $id ) {
+			WMC_Elementor_Doc::unlock(); // One page at a time.
 			$doc = WMC_Elementor_Doc::open( $id );
 			if ( is_wp_error( $doc ) ) {
 				$results[] = array( 'post_id' => $id, 'error' => $doc->get_error_message() );
@@ -1034,10 +1156,15 @@ class WMC_Elementor {
 	//  Site design
 	// ------------------------------------------------------------------
 
-	private static function kit() {
+	/** $write: wait for other changes to the site design and read it again. */
+	private static function kit( $write = false ) {
 		$kit = \Elementor\Plugin::$instance->kits_manager->get_active_kit();
 		if ( ! $kit || ! $kit->get_main_id() ) {
 			return WMC_Tool::error( 'wmc_no_kit', 'This site has no Elementor design settings yet.', 'ask the user to open Elementor > Tools and recreate the default kit.' );
+		}
+		if ( $write ) {
+			$locked = WMC_Elementor_Doc::lock( $kit->get_main_id() );
+			return is_wp_error( $locked ) ? $locked : \Elementor\Plugin::$instance->documents->get( $kit->get_main_id(), false );
 		}
 		return $kit;
 	}
@@ -1117,7 +1244,7 @@ class WMC_Elementor {
 
 	/** Shared by colors and fonts. $prepare turns one input into item fields or an error text. */
 	private static function update_globals( $kind, array $items, array $remove, callable $prepare ) {
-		$kit = self::kit();
+		$kit = self::kit( true );
 		if ( is_wp_error( $kit ) ) {
 			return $kit;
 		}
@@ -1212,7 +1339,7 @@ class WMC_Elementor {
 	}
 
 	public static function update_site_settings( array $input ) {
-		$kit = self::kit();
+		$kit = self::kit( true );
 		if ( is_wp_error( $kit ) ) {
 			return $kit;
 		}

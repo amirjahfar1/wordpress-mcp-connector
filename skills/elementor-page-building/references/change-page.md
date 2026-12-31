@@ -8,6 +8,8 @@
 | To | Use |
 |---|---|
 | Add a section or widget | `wmc/elementor-add-elements` with `parent_id` and `position`, `before_id` or `after_id` |
+| Add, change, move and copy in one save | `wmc/elementor-edit-page` with a list of `operations` |
+| Find what is wrong with a design | `wmc/elementor-check-page` |
 | Move, copy, remove | `wmc/elementor-move-element`, `wmc/elementor-duplicate-element`, `wmc/elementor-remove-element` |
 | Page title, status, layout, background | `wmc/elementor-update-page-settings` |
 | Button, heading and link style of the whole site | `wmc/elementor-update-site-settings` |

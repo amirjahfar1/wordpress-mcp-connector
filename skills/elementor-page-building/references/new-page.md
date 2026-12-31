@@ -4,7 +4,8 @@
 2. `wmc/elementor-get-kit`. If the site design is still the Elementor default, agree on colors and fonts with the user, then `wmc/elementor-update-colors` and `wmc/elementor-update-fonts`. These change every page: say so first on a site that already has pages.
 3. `wmc/elementor-build-page` with the whole page in one call. Keep it a draft unless the user asked to publish. Above about 100 elements send `dry_run: true` first.
 4. Read `warnings`. Each one is a setting that will not show; fix it.
-5. Give the user the preview link. If you can open pages, look at it on desktop and phone width.
+5. `wmc/elementor-check-page` and fix what it calls a problem.
+6. Give the user the preview link. If you can open pages, look at it on desktop and phone width.
 
 ### Structure that works
 

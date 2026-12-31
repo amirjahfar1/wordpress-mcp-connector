@@ -19,7 +19,7 @@ Repository root. Main file: `wordpress-mcp-connector.php`
 | `includes/class-wmc-history.php` | Records what abilities change, and undoes it |
 | `includes/class-wmc-log.php` | Call log and its database tables |
 | `includes/activity-abilities.php` | Activity and undo abilities; the shortest example of a module |
-| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, the settings checker (`-schema`) and the safe save (`-doc`). Read `docs/upgrade/ELEMENTOR_REFERENCE.md` before changing them |
+| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, the settings checker (`-schema`), the safe save (`-doc`) and the design check (`-check`). Read `docs/upgrade/ELEMENTOR_REFERENCE.md` before changing them |
 | `mcp-adapter-lib/` | Unmodified MCP Adapter and schema library, see its README |
 
 ---

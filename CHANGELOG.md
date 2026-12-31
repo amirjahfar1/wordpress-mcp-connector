@@ -2,6 +2,33 @@
 
 ---
 
+## [3.17.0] - 2026-12-31
+
+Elementor: every setting of the 37 classic widgets and the container was tried one by one (2,221), plus pages of up to 1,176 elements, calls at the same time and wrong input. Tested with Elementor 4.4.6 (free) on WordPress 7.2, PHP 8.2 and MySQL 8.4. Not tested with Elementor Pro.
+
+### Added
+- `wmc/elementor-edit-page`: add, change, move and copy elements in one save, all or nothing, with one undo.
+- `wmc/elementor-check-page`: finds hard to read colors, sizes too large for phones, missing alt texts, sample texts, heading mistakes and dead links to site colors, and names the fix.
+- `wmc/elementor-list-choices`: searches icon, font and animation names.
+- **Plain CSS in settings:** `background` with colors or gradients, `border`, `box_shadow`, `text_shadow`, `display: grid`, `grid_template_columns`, `span 2`, `top`/`right`/`bottom`/`left`, `font_size`, `color`, `padding` and more on every widget. Sides may use different units.
+- Guide `references/complex-design.md`: grids, overlaps, gradients, hover effects.
+
+### Changed
+- Unknown icons and animations are refused with the closest names; fonts Elementor does not know give a warning. Font Awesome 6 spelling is accepted.
+- Keys in the wrong place of an element, such as `title` outside `settings`, are refused. Before, they were dropped without a word.
+
+### Fixed
+- **Changes sent at the same time erased each other.** Of six parallel calls one survived, while others had answered "ok". Calls that change the same page, or the site design, now wait for each other.
+- `line_height: 1.2` was saved as 1.2px, which put lines of text on top of each other.
+- Masks, CSS filters and 3D rotation had no effect, because their switch was not turned on.
+- Sides with different units (`top: 10vh`, `left: 20px`) all got the last unit.
+- Shadow sizes given as "20px" broke the shadow.
+- `wmc/elementor-get-widget-schema` returned no settings for containers.
+- Old sections and columns could not be built from exported elements (`_column_size`).
+- A gradient with one color now warns; Elementor shows nothing for it.
+
+---
+
 ## [3.16.0] - 2026-12-31
 
 AI clients load only what the task needs. Measured on a site with Elementor and WooCommerce: instructions on connect 17,452 to about 1,400 characters, the list of all abilities 115,386 to about 11,300.

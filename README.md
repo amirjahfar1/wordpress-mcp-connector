@@ -1,6 +1,6 @@
 # WordPress MCP Connector
 
-A WordPress plugin that gives Claude **277 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
+A WordPress plugin that gives Claude **280 tools** to fully control your WordPress site — posts, pages, media, WooCommerce, plugins, themes, Elementor, WPBakery, Rank Math, Yoast SEO, undo, security, backups, and more. A site only shows the tools for the plugins it runs.
 
 Connects via the [WordPress Abilities API](https://developer.wordpress.org/abilities-api/) and the `@automattic/mcp-wordpress-remote` MCP adapter.
 
@@ -193,7 +193,7 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/seo-set-verification-code` | Save a Google, Bing, Yandex, Baidu or Pinterest verification code and check that it appears on the home page |
 | `wmc/seo-update-settings` | Change site-wide SEO settings and WooCommerce URL bases. `dry_run` first; keys that change public URLs need `confirm_url_change` |
 
-### Elementor (25, when Elementor is active)
+### Elementor (28, when Elementor is active)
 
 | Tool | What it does |
 |---|---|
@@ -202,6 +202,8 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/elementor-get-element` | All settings of one element |
 | `wmc/elementor-list-widgets` | Widgets on this site |
 | `wmc/elementor-get-widget-schema` | Settings of a widget, a container, a page or the site design |
+| `wmc/elementor-list-choices` | Search icon, font and animation names |
+| `wmc/elementor-check-page` | Design mistakes of a page: contrast, phone sizes, alt texts, sample texts |
 | `wmc/elementor-find-text` | Find words or links on all Elementor pages |
 | `wmc/elementor-get-kit` | Site colors and fonts |
 | `wmc/elementor-list-templates` | Saved templates |
@@ -212,6 +214,7 @@ Every tool is listed below. WooCommerce, Elementor, WPBakery, Rank Math and Yoas
 | `wmc/elementor-save-template` | Save a page or section as a template |
 | `wmc/elementor-add-elements` | Add containers or widgets |
 | `wmc/elementor-update-elements` | Change one or more elements |
+| `wmc/elementor-edit-page` | Add, change, move and copy in one save |
 | `wmc/elementor-move-element` | Move an element |
 | `wmc/elementor-duplicate-element` | Copy an element |
 | `wmc/elementor-remove-element` | Remove an element |

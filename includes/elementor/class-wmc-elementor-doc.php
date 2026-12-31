@@ -16,6 +16,9 @@ class WMC_Elementor_Doc {
 	const DATA_META     = '_elementor_data';
 	const SETTINGS_META = '_elementor_page_settings';
 
+	/** What an element may consist of: our short form and Elementor's own. */
+	const SPEC_KEYS = array( 'type', 'settings', 'children', 'label', 'id', 'elType', 'widgetType', 'elements', 'isInner', 'isLocked', 'editor_settings', 'styles', 'interactions', 'version', 'editSettings', 'defaultEditSettings', 'htmlCache' );
+
 	/** @var int */
 	public $id;
 
@@ -59,8 +62,46 @@ class WMC_Elementor_Doc {
 		return $doc;
 	}
 
+	/** Locks held by this request. */
+	private static $locks = array();
+
+	/**
+	 * Wait until no other call changes this page. AI clients send calls in parallel; without
+	 * this, two of them read the same page and the later save erases the earlier one.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function lock( $post_id ) {
+		global $wpdb;
+		$name = 'wmc_el_' . md5( DB_NAME . $wpdb->prefix . (int) $post_id );
+		if ( isset( self::$locks[ $name ] ) ) {
+			return true;
+		}
+		$got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 25 )', $name ) );
+		if ( '0' === (string) $got ) {
+			return WMC_Tool::error( 'wmc_busy', 'Another change to this page is still being saved. Nothing was changed.', 'wait a moment and send this again. Several changes to one page go in one call: wmc/elementor-edit-page.' );
+		}
+		if ( '1' === (string) $got ) { // Null: a database without locks.
+			self::$locks[ $name ] = true;
+		}
+		clean_post_cache( (int) $post_id ); // What was read before the wait may be old.
+		return true;
+	}
+
+	public static function unlock() {
+		global $wpdb;
+		foreach ( array_keys( self::$locks ) as $name ) {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $name ) );
+		}
+		self::$locks = array();
+	}
+
 	/** Like read(), plus everything that must be true before a change. */
 	public static function open( $post_id ) {
+		$locked = self::lock( $post_id );
+		if ( is_wp_error( $locked ) ) {
+			return $locked;
+		}
 		$doc = self::read( $post_id );
 		if ( is_wp_error( $doc ) ) {
 			return $doc;
@@ -330,8 +371,15 @@ class WMC_Elementor_Doc {
 			return null;
 		}
 
-		$settings = is_array( $spec['settings'] ?? null ) ? $spec['settings'] : array();
-		if ( isset( $spec['label'] ) ) {
+		$unknown = array_diff( array_keys( $spec ), self::SPEC_KEYS );
+		if ( $unknown ) {
+			$errors[] = $where . ': "' . implode( '", "', $unknown ) . '" does not belong here. An element has type, settings, children and label; everything about its look and text goes into settings.';
+		}
+		if ( isset( $spec['settings'] ) && ! is_array( $spec['settings'] ) && ! is_object( $spec['settings'] ) ) {
+			$errors[] = $where . ': settings must be an object.';
+		}
+		$settings = isset( $spec['settings'] ) && ! is_scalar( $spec['settings'] ) ? (array) $spec['settings'] : array();
+		if ( isset( $spec['label'] ) && is_scalar( $spec['label'] ) ) {
 			$settings['_title'] = (string) $spec['label'];
 		}
 		$result = WMC_Elementor_Schema::apply( $type, $settings );
@@ -537,6 +585,11 @@ class WMC_Elementor_Doc {
 			$data['settings'] = $settings;
 		}
 
+		// A large page takes a while, and stopping halfway would skip the checks below.
+		wp_raise_memory_limit( 'admin' );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 180 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
 		$before = WMC_History::snapshot( 'post', $this->id );
 		$reason = '';
 		$level  = ob_get_level();

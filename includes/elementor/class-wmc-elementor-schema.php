@@ -19,15 +19,39 @@ class WMC_Elementor_Schema {
 	/** Controls that only draw something in the editor panel. */
 	const UI_TYPES = array( 'section', 'tabs', 'tab', 'heading', 'divider', 'raw_html', 'alert', 'notice', 'button', 'deprecated_notice' );
 
-	/** CSS names an AI is likely to use for containers. */
-	const CONTAINER_ALIASES = array(
-		'justify_content' => 'flex_justify_content',
-		'align_items'     => 'flex_align_items',
-		'align_content'   => 'flex_align_content',
-		'direction'       => 'flex_direction',
-		'wrap'            => 'flex_wrap',
-		'gap'             => 'flex_gap',
+	/** CSS names an AI is likely to use. The first control that exists here is meant. */
+	const ALIASES = array(
+		'direction'             => array( 'flex_direction' ),
+		'wrap'                  => array( 'flex_wrap' ),
+		'justify_content'       => array( 'flex_justify_content' ),
+		'align_items'           => array( 'flex_align_items' ),
+		'align_content'         => array( 'flex_align_content' ),
+		'gap'                   => array( 'flex_gap' ),
+		'justify_items'         => array( 'grid_justify_items' ),
+		'grid_template_columns' => array( 'grid_columns_grid' ),
+		'grid_template_rows'    => array( 'grid_rows_grid' ),
+		'height'                => array( 'min_height' ),
+		'max_width'             => array( 'boxed_width' ),
+		'width'                 => array( '_element_custom_width' ),
+		'padding'               => array( 'text_padding' ),
+		'border_radius'         => array( 'image_border_radius' ),
+		'color'                 => array( 'title_color', 'text_color', 'button_text_color', 'primary_color' ),
+		'text_align'            => array( 'align' ),
+		'class'                 => array( 'css_classes', '_css_classes' ),
 	);
+
+	/** The same names mean other settings in a grid container. */
+	const GRID_ALIASES = array(
+		'gap'             => 'grid_gaps',
+		'align_items'     => 'grid_align_items',
+		'justify_content' => 'grid_justify_content',
+		'align_content'   => 'grid_align_content',
+	);
+
+	const FONT_PARTS = array( 'font_family', 'font_size', 'font_weight', 'font_style', 'line_height', 'letter_spacing', 'word_spacing', 'text_transform', 'text_decoration' );
+
+	/** Common wishes the free Elementor has no setting for. */
+	const ONLY_CSS = array( 'custom_css', 'backdrop_filter', 'aspect_ratio', 'opacity', 'sticky', 'filter', 'clip_path', 'transition', 'cursor' );
 
 	const FORMATS = array(
 		'slider'         => 'number, "20px", "50%", "3rem", or {"unit":"px","size":20}',
@@ -41,8 +65,8 @@ class WMC_Elementor_Schema {
 		'popover_toggle' => 'true or false',
 		'color'          => '"#RRGGBB", "rgba(...)", or "global:primary" for a site color',
 		'repeater'       => 'list of items; see "fields"',
-		'box_shadow'     => '{"horizontal":0,"vertical":4,"blur":20,"spread":0,"color":"rgba(0,0,0,0.1)"}',
-		'text_shadow'    => '{"horizontal":0,"vertical":2,"blur":4,"color":"rgba(0,0,0,0.3)"}',
+		'box_shadow'     => '"0 4px 20px rgba(0,0,0,0.1)" or {"horizontal":0,"vertical":4,"blur":20,"spread":0,"color":"rgba(0,0,0,0.1)"}',
+		'text_shadow'    => '"0 2px 4px rgba(0,0,0,0.3)" or {"horizontal":0,"vertical":2,"blur":4,"color":"rgba(0,0,0,0.3)"}',
 	);
 
 	// ------------------------------------------------------------------
@@ -121,6 +145,9 @@ class WMC_Elementor_Schema {
 	}
 
 	private static function options( array $control ) {
+		if ( in_array( $control['type'], array( 'animation', 'hover_animation', 'exit_animation' ), true ) ) {
+			return self::animations( $control['type'] );
+		}
 		$options = isset( $control['options'] ) && is_array( $control['options'] ) ? $control['options'] : array();
 		foreach ( $control['groups'] ?? array() as $key => $group ) {
 			if ( is_array( $group ) && isset( $group['options'] ) ) {
@@ -130,6 +157,46 @@ class WMC_Elementor_Schema {
 			}
 		}
 		return array_map( 'strval', array_keys( $options ) );
+	}
+
+	/** Names of entrance, hover or exit animations. Elementor keeps these outside the control. */
+	public static function animations( $type ) {
+		$object = \Elementor\Plugin::$instance->controls_manager->get_control( $type );
+		if ( ! $object || ! method_exists( $object, 'get_animations' ) ) {
+			return array();
+		}
+		$names = array();
+		foreach ( (array) $object::get_animations() as $key => $value ) {
+			$names = array_merge( $names, is_array( $value ) ? array_keys( $value ) : array( $key ) );
+		}
+		return array_values( array_filter( array_map( 'strval', $names ), 'strlen' ) );
+	}
+
+	/** Icon names of the bundled Font Awesome: "fas" => names. */
+	public static function icons() {
+		static $icons = null;
+		if ( null === $icons ) {
+			$icons = array();
+			foreach ( array( 'fas' => 'solid', 'far' => 'regular', 'fab' => 'brands' ) as $prefix => $file ) {
+				$path             = ELEMENTOR_PATH . 'assets/lib/font-awesome/json/' . $file . '.json';
+				$data             = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$icons[ $prefix ] = array_map( 'strval', array_keys( (array) ( $data['icons'] ?? array() ) ) );
+			}
+		}
+		return $icons;
+	}
+
+	/** Closest names, best first. */
+	private static function closest( $word, array $names, $limit = 5 ) {
+		$scores = array();
+		foreach ( $names as $name ) {
+			similar_text( strtolower( $word ), strtolower( $name ), $percent );
+			$scores[ $name ] = $percent + ( false !== stripos( $name, $word ) ? 30 : 0 );
+		}
+		arsort( $scores );
+		return array_map( 'strval', array_keys( array_slice( array_filter( $scores, function ( $score ) {
+			return $score > 45;
+		} ), 0, $limit, true ) ) );
 	}
 
 	/** Split "padding_mobile" into array( control, device ). */
@@ -148,21 +215,186 @@ class WMC_Elementor_Schema {
 	}
 
 	private static function suggest( array $controls, $key ) {
-		$scores = array();
-		foreach ( $controls as $name => $control ) {
-			if ( in_array( $control['type'] ?? '', self::UI_TYPES, true ) ) {
+		return self::closest( $key, array_keys( array_filter( $controls, function ( $control ) {
+			return ! in_array( $control['type'] ?? '', self::UI_TYPES, true );
+		} ) ) );
+	}
+
+	// ------------------------------------------------------------------
+	//  CSS names and shorthands
+	// ------------------------------------------------------------------
+
+	/** Split off the device of a name that is not a setting itself. */
+	private static function split_device( $key ) {
+		return preg_match( '/^(.+)_(' . implode( '|', self::DEVICES ) . ')$/', $key, $match ) ? array( $match[1], '_' . $match[2] ) : array( $key, '' );
+	}
+
+	/** The setting an unknown name stands for, or the name itself. */
+	private static function real_name( array $controls, $key, $grid ) {
+		list( $base, $device ) = self::split_device( $key );
+		if ( $grid && isset( self::GRID_ALIASES[ $base ], $controls[ self::GRID_ALIASES[ $base ] ] ) ) {
+			return self::GRID_ALIASES[ $base ] . $device;
+		}
+		if ( self::find( $controls, $key )[0] ) {
+			return $key;
+		}
+		$names = self::ALIASES[ $base ] ?? array();
+		if ( in_array( $base, self::FONT_PARTS, true ) ) {
+			$names[] = 'typography_' . $base;
+		}
+		$names[] = $base . '_box_shadow';  // "box_shadow", "box_shadow_hover".
+		$names[] = $base . '_text_shadow';
+		$names[] = '_' . $base;            // Spacing, background, position ... of any widget.
+		$names[] = '_' . $base . '_box_shadow';
+		foreach ( $names as $name ) {
+			if ( isset( $controls[ $name ] ) && ! in_array( $controls[ $name ]['type'], self::UI_TYPES, true ) ) {
+				return $name . $device;
+			}
+		}
+		return $key;
+	}
+
+	/** Write CSS shorthands such as "background" and "border" out as the settings they stand for. */
+	private static function expand( array $controls, array $input, array &$errors, $where ) {
+		$out = array();
+		foreach ( $input as $key => $value ) {
+			$key = (string) $key;
+			if ( isset( $controls[ $key ] ) && ! preg_match( '/^_?grid_(column|row)$/', $key ) ) {
+				$out[ $key ] = $value;
 				continue;
 			}
-			similar_text( $key, $name, $percent );
-			if ( false !== strpos( $name, $key ) ) {
-				$percent += 30;
+			list( $base, $device ) = self::split_device( $key );
+
+			if ( 'display' === $key && isset( $controls['container_type'] ) && in_array( $value, array( 'flex', 'grid' ), true ) ) {
+				$out['container_type'] = $value;
+				continue;
 			}
-			$scores[ $name ] = $percent;
+			// "span 2" or "1 / 3" for the place in a grid.
+			$cell = isset( $controls[ $base ] ) ? $base : '_' . $base;
+			if ( preg_match( '/^_?grid_(column|row)$/', $base ) && isset( $controls[ $cell . '_custom' ] ) && is_scalar( $value ) ) {
+				$value = trim( (string) $value );
+				$value = preg_match( '/^span\s+(\d+)$/', $value, $match ) ? $match[1] : $value;
+				if ( '' === $value || in_array( $value, self::options( $controls[ $cell ] ), true ) ) {
+					$out[ $cell . $device ] = $value;
+				} else {
+					$out[ $cell . $device ]             = 'custom';
+					$out[ $cell . '_custom' . $device ] = $value;
+				}
+				continue;
+			}
+			// top, right, bottom, left of a positioned element.
+			if ( in_array( $base, array( 'top', 'right', 'bottom', 'left' ), true ) && isset( $controls['_offset_x'] ) ) {
+				$axis = in_array( $base, array( 'left', 'right' ), true ) ? array( '_offset_x', '_offset_orientation_h' ) : array( '_offset_y', '_offset_orientation_v' );
+				$end  = in_array( $base, array( 'right', 'bottom' ), true );
+				$out[ $axis[0] . ( $end ? '_end' : '' ) . $device ] = $value;
+				$out[ $axis[1] ]                                    = $end ? 'end' : 'start';
+				continue;
+			}
+
+			$done = false;
+			foreach ( $device || null === $value ? array() : array( $base, '_' . $base ) as $group ) {
+				if ( isset( $controls[ $group . '_background' ], $controls[ $group . '_color' ] ) && is_string( $value ) ) {
+					$done = true;
+					if ( preg_match( '/^\s*(linear|radial)-gradient\((.+)\)\s*$/is', $value, $match ) ) {
+						$parts = self::gradient( $match[1], $match[2] );
+						if ( is_string( $parts ) ) {
+							$errors[] = $where . $key . ': ' . $parts;
+						} else {
+							foreach ( $parts as $name => $part ) {
+								$out[ $group . '_' . $name ] = $part;
+							}
+						}
+					} else {
+						$out[ $group . '_background' ] = 'classic';
+						$out[ $group . '_color' ]      = $value;
+					}
+				} elseif ( isset( $controls[ $group . '_border' ], $controls[ $group . '_width' ] ) && is_string( $value ) ) {
+					$done = true;
+					if ( in_array( trim( $value ), array( '', '0', 'none' ), true ) ) {
+						$out[ $group . '_border' ] = 'none';
+					} elseif ( preg_match( '/^\s*(\S+)\s+(solid|double|dotted|dashed|groove)\s+(.+?)\s*$/i', $value, $match ) ) {
+						$out[ $group . '_border' ] = strtolower( $match[2] );
+						$out[ $group . '_width' ]  = $match[1];
+						$out[ $group . '_color' ]  = $match[3];
+					} else {
+						$errors[] = $where . $key . ': expected "1px solid #RRGGBB".';
+					}
+				} elseif ( isset( $controls[ $group . '_typography' ], $controls[ $group . '_font_size' ] ) ) {
+					$done = true;
+					if ( is_array( $value ) ) {
+						foreach ( $value as $name => $part ) {
+							$out[ $group . '_' . $name ] = $part;
+						}
+					} else {
+						$out[ $group . '_typography' ] = $value;
+					}
+				}
+				if ( $done ) {
+					break;
+				}
+			}
+			if ( ! $done ) {
+				$out[ $key ] = $value;
+			}
 		}
-		arsort( $scores );
-		return array_keys( array_slice( array_filter( $scores, function ( $score ) {
-			return $score > 45;
-		} ), 0, 5, true ) );
+		return $out;
+	}
+
+	/** Split at commas or spaces that are not inside brackets. */
+	private static function split( $text, $at ) {
+		return preg_split( '/' . $at . '(?![^(]*\))/', trim( $text ), -1, PREG_SPLIT_NO_EMPTY );
+	}
+
+	/** The settings of a CSS gradient, or an error text. */
+	private static function gradient( $kind, $inside ) {
+		$parts = array_map( 'trim', self::split( $inside, ',' ) );
+		$out   = array( 'background' => 'gradient', 'gradient_type' => strtolower( $kind ) );
+		$sides = array( 'to top' => 0, 'to top right' => 45, 'to right' => 90, 'to bottom right' => 135, 'to bottom' => 180, 'to bottom left' => 225, 'to left' => 270, 'to top left' => 315 );
+		$first = strtolower( $parts[0] ?? '' );
+		if ( isset( $sides[ $first ] ) || preg_match( '/^-?[\d.]+deg$/', $first ) ) {
+			$out['gradient_angle'] = array( 'unit' => 'deg', 'size' => $sides[ $first ] ?? ( (float) $first ) );
+			array_shift( $parts );
+		} elseif ( preg_match( '/^(circle|ellipse|closest|farthest|at )/', $first ) ) {
+			if ( preg_match( '/at ((?:center|left|right|top|bottom)(?: (?:center|left|right|top|bottom))?)$/', $first, $match ) ) {
+				$out['gradient_position'] = 'center' === $match[1] ? 'center center' : $match[1];
+			}
+			array_shift( $parts );
+		}
+		if ( 2 !== count( $parts ) ) {
+			return 'an Elementor gradient has exactly two colors. Put a third one in background_overlay.';
+		}
+		foreach ( array( 'color', 'color_b' ) as $index => $name ) {
+			$stop         = self::split( $parts[ $index ], '\s+' );
+			$out[ $name ] = $stop[0];
+			if ( isset( $stop[1] ) ) {
+				$out[ $name . '_stop' ] = $stop[1];
+			}
+		}
+		return $out;
+	}
+
+	/** "0 4px 20px rgba(0,0,0,.1)" as a shadow, or an error text. */
+	private static function shadow( $text, $box ) {
+		$out   = array( 'color' => 'rgba(0,0,0,0.5)' );
+		$names = $box ? array( 'horizontal', 'vertical', 'blur', 'spread' ) : array( 'horizontal', 'vertical', 'blur' );
+		if ( count( self::split( $text, ',' ) ) > 1 ) {
+			return 'Elementor takes one shadow, not a list.';
+		}
+		$sizes = array();
+		foreach ( self::split( $text, '\s+' ) as $part ) {
+			if ( 'inset' === strtolower( $part ) ) {
+				return 'leave out "inset" and set the setting ending in _position to "inset".';
+			}
+			if ( preg_match( '/^(-?\d*\.?\d+)(px)?$/', $part, $match ) ) {
+				$sizes[] = $match[1] + 0;
+			} else {
+				$out['color'] = $part;
+			}
+		}
+		if ( count( $sizes ) < 2 || count( $sizes ) > count( $names ) ) {
+			return 'expected ' . self::FORMATS[ $box ? 'box_shadow' : 'text_shadow' ] . '.';
+		}
+		return array_combine( $names, array_pad( $sizes, count( $names ), 0 ) ) + $out;
 	}
 
 	// ------------------------------------------------------------------
@@ -189,6 +421,9 @@ class WMC_Elementor_Schema {
 		$set      = array();
 		$globals  = isset( $existing['__globals__'] ) && is_array( $existing['__globals__'] ) ? $existing['__globals__'] : array();
 		$dynamic  = isset( $existing['__dynamic__'] ) && is_array( $existing['__dynamic__'] ) ? $existing['__dynamic__'] : array();
+		$input    = self::expand( $controls, $input, $errors, $where );
+		$grid     = 'grid' === ( $input['container_type'] ?? ( $existing['container_type'] ?? '' ) );
+		$given    = array();
 
 		foreach ( $input as $key => $value ) {
 			$key = (string) $key;
@@ -199,6 +434,10 @@ class WMC_Elementor_Schema {
 			}
 			if ( '_title' === $key ) { // Name in the editor's structure panel; not a registered control.
 				$settings['_title'] = sanitize_text_field( (string) $value );
+				continue;
+			}
+			if ( '_column_size' === $key && is_numeric( $value ) ) { // Width of an old column; not a registered control either.
+				$settings['_column_size'] = $value + 0;
 				continue;
 			}
 			if ( '__globals__' === $key ) {
@@ -230,12 +469,15 @@ class WMC_Elementor_Schema {
 				continue;
 			}
 
-			if ( ! isset( $controls[ $key ] ) && isset( self::CONTAINER_ALIASES[ $key ], $controls[ self::CONTAINER_ALIASES[ $key ] ] ) ) {
-				$key = self::CONTAINER_ALIASES[ $key ];
-			}
+			$key     = self::real_name( $controls, $key, $grid );
+			$given[] = $key;
 
 			list( $control, $device ) = self::find( $controls, $key );
 			if ( ! $control || in_array( $control['type'], self::UI_TYPES, true ) ) {
+				if ( in_array( self::split_device( $key )[0], self::ONLY_CSS, true ) ) {
+					$errors[] = $where . '"' . $key . '": this Elementor has no such setting. Give the element a name with css_classes and add an "html" widget with <style>.that-name { ... }</style> to the page.';
+					continue;
+				}
 				$similar  = self::suggest( $controls, $key );
 				$errors[] = $where . '"' . $key . '" is not a setting here.' . ( $similar ? ' Did you mean: ' . implode( ', ', $similar ) . '?' : '' );
 				continue;
@@ -297,7 +539,7 @@ class WMC_Elementor_Schema {
 		}
 
 		if ( ! $errors ) {
-			self::turn_on( $controls, $settings, $set, array_keys( $input ), $notes, $where );
+			self::turn_on( $controls, $settings, $set, $given, $notes, $where );
 			$warnings = array_merge( $warnings, self::without_effect( $stack, $controls, $settings, $set, $where ) );
 		}
 		return array( 'settings' => $settings, 'errors' => $errors, 'notes' => $notes, 'warnings' => $warnings );
@@ -334,8 +576,8 @@ class WMC_Elementor_Schema {
 				$default = $control['default'] ?? '';
 				if ( isset( $allowed[ $switch ] ) ) {
 					$choices = $allowed[ $switch ];
-				} elseif ( isset( $control['return_value'] ) ) {
-					$choices = array( $control['return_value'] );
+				} elseif ( isset( $control['return_value'] ) || in_array( $control['type'], array( 'switcher', 'popover_toggle' ), true ) ) {
+					$choices = array( $control['return_value'] ?? 'yes' );
 				} else {
 					$choices = self::options( $control );
 					if ( ! $choices && '_border' === substr( $switch, -7 ) ) {
@@ -352,7 +594,7 @@ class WMC_Elementor_Schema {
 				$settings[ $switch ] = $choices[0];
 				$changed             = true;
 				// Plain "use this group" switches go without saying; a different layout or border style does not.
-				if ( ! preg_match( '/(_typography|_background|_type|^content_width)$/', $switch ) || 'container_type' === $switch ) {
+				if ( ! preg_match( '/(_typography|_background|_type|_popover|_popover_hover|^content_width|^_position|^position)$/', $switch ) || 'container_type' === $switch ) {
 					$notes[] = $where . $switch . ' was set to "' . $choices[0] . '", which the other settings need.';
 				}
 			}
@@ -389,9 +631,40 @@ class WMC_Elementor_Schema {
 					return is_scalar( $one ) && '' !== $one ? (string) $one : '(empty)';
 				}, (array) $wanted ) );
 			}
+			if ( ! empty( $control['conditions']['terms'] ) ) {
+				$needs[] = self::conditions_text( $control['conditions'] );
+			}
 			$warnings[] = $where . $key . ' has no effect with the current settings' . ( $needs ? '; it needs ' . implode( ' and ', $needs ) : '' ) . '.';
 		}
-		return $warnings;
+		// A gradient with one color is written to the CSS as nothing at all.
+		foreach ( $set as $key ) {
+			$group = preg_replace( '/_(background|color|color_b|gradient_\w+)$/', '', $key );
+			if ( $group !== $key && 'gradient' === ( $settings[ $group . '_background' ] ?? '' ) && isset( $controls[ $group . '_color_b' ] ) ) {
+				foreach ( array( '_color', '_color_b' ) as $part ) {
+					if ( empty( $values[ $group . $part ] ) ) {
+						$warnings[ $group ] = $where . $group . ': a gradient needs both ' . $group . '_color and ' . $group . '_color_b; without them nothing shows.';
+					}
+				}
+			}
+		}
+		return array_values( $warnings );
+	}
+
+	/** Elementor's nested "conditions" in words. */
+	private static function conditions_text( array $conditions ) {
+		$parts = array();
+		foreach ( $conditions['terms'] ?? array() as $term ) {
+			if ( isset( $term['terms'] ) ) {
+				$parts[] = self::conditions_text( $term );
+				continue;
+			}
+			$wanted  = implode( ' or ', array_map( function ( $one ) {
+				return is_scalar( $one ) && '' !== $one ? (string) $one : '(empty)';
+			}, (array) ( $term['value'] ?? '' ) ) );
+			$not     = in_array( $term['operator'] ?? '===', array( '!==', '!=', '!in' ), true );
+			$parts[] = ( $term['name'] ?? '' ) . ( $not ? ' not ' : ' = ' ) . $wanted;
+		}
+		return '(' . implode( 'or' === ( $conditions['relation'] ?? 'and' ) ? ' or ' : ' and ', $parts ) . ')';
 	}
 
 	private static function check_global( $reference ) {
@@ -434,7 +707,7 @@ class WMC_Elementor_Schema {
 		switch ( $type ) {
 			case 'slider':
 				if ( is_scalar( $value ) && ! is_bool( $value ) ) {
-					$value = self::length( $value, $control['default']['unit'] ?? 'px' );
+					$value = self::slider( $value, $control );
 				}
 				if ( ! is_array( $value ) || ! isset( $value['size'] ) || ! is_scalar( $value['size'] ) ) {
 					return $fail();
@@ -468,6 +741,9 @@ class WMC_Elementor_Schema {
 				}
 				$options = self::options( $control );
 				$known   = array_merge( $options, array_map( 'strval', array_keys( $control['selectors_dictionary'] ?? array() ) ), array( '', (string) ( $control['default'] ?? '' ) ) );
+				if ( in_array( $control['name'] ?? '', array( 'position', '_position' ), true ) && in_array( $value, array( 'relative', 'static' ), true ) ) {
+					$value = ''; // What every element is without the setting.
+				}
 				if ( $options && ! in_array( (string) $value, $known, true ) ) {
 					$flex = array( 'start' => 'flex-start', 'end' => 'flex-end', 'left' => 'start', 'right' => 'end', 'flex-start' => 'start', 'flex-end' => 'end' );
 					if ( isset( $flex[ $value ] ) && in_array( $flex[ $value ], $options, true ) ) {
@@ -482,6 +758,25 @@ class WMC_Elementor_Schema {
 
 			case 'select2':
 				$out['value'] = is_array( $value ) ? array_values( $value ) : ( ! empty( $control['multiple'] ) ? array( (string) $value ) : (string) $value );
+				return $out;
+
+			case 'animation':
+			case 'hover_animation':
+			case 'exit_animation':
+				$names = self::animations( $type );
+				if ( is_string( $value ) && ( ! $names || in_array( $value, array_merge( $names, array( '', 'none' ) ), true ) ) ) {
+					return $out;
+				}
+				$similar         = is_string( $value ) ? self::closest( $value, $names ) : array();
+				$out['errors'][] = $label . ': there is no such animation.' . ( $similar ? ' Did you mean: ' . implode( ', ', $similar ) . '?' : ' See wmc/elementor-list-choices.' );
+				return $out;
+
+			case 'font':
+				$out['value'] = is_scalar( $value ) ? trim( (string) $value ) : '';
+				if ( '' !== $out['value'] && 'default' !== strtolower( $out['value'] ) && ! array_key_exists( $out['value'], \Elementor\Fonts::get_fonts() ) ) {
+					$similar           = self::closest( $out['value'], array_keys( \Elementor\Fonts::get_fonts() ), 3 );
+					$out['warnings'][] = $label . ': "' . $out['value'] . '" is not one of Elementor\'s fonts, so it only shows if the theme loads it.' . ( $similar ? ' Similar: ' . implode( ', ', $similar ) . '.' : '' );
+				}
 				return $out;
 
 			case 'color':
@@ -548,15 +843,20 @@ class WMC_Elementor_Schema {
 				if ( ! is_array( $value ) || ! array_key_exists( 'value', $value ) ) {
 					return $fail();
 				}
-				if ( empty( $value['library'] ) && is_string( $value['value'] ) ) {
-					$libraries        = array( 'fas' => 'fa-solid', 'far' => 'fa-regular', 'fab' => 'fa-brands' );
-					$prefix           = strtok( $value['value'], ' ' );
-					$value['library'] = $libraries[ $prefix ] ?? '';
-					if ( '' === $value['library'] && '' !== $value['value'] ) {
-						return $fail();
+				if ( is_array( $value['value'] ) ) { // An SVG file from the media library.
+					$media = self::media( $value['value'] );
+					if ( is_string( $media ) ) {
+						$out['errors'][] = $label . ': ' . $media;
+						return $out;
 					}
+					$out['value'] = array( 'value' => array( 'id' => $media['id'], 'url' => $media['url'] ), 'library' => 'svg' );
+					return $out;
 				}
-				$out['value'] = array( 'value' => $value['value'], 'library' => (string) ( $value['library'] ?? '' ) );
+				$library = (string) ( $value['library'] ?? '' );
+				if ( '' === $library || 0 === strpos( $library, 'fa-' ) ) {
+					return self::icon( (string) $value['value'], $label, $out, $fail );
+				}
+				$out['value'] = array( 'value' => $value['value'], 'library' => $library );
 				return $out;
 
 			case 'number':
@@ -570,8 +870,20 @@ class WMC_Elementor_Schema {
 			case 'box_shadow':
 			case 'text_shadow':
 			case 'image_dimensions':
+				if ( is_string( $value ) && 'image_dimensions' !== $type ) {
+					$value = self::shadow( $value, 'box_shadow' === $type );
+					if ( is_string( $value ) ) {
+						$out['errors'][] = $label . ': ' . $value;
+						return $out;
+					}
+				}
 				if ( ! is_array( $value ) ) {
 					return $fail();
+				}
+				foreach ( $value as $part => $size ) { // "20px" would be written as "20pxpx".
+					if ( 'color' !== $part && is_string( $size ) && preg_match( '/^\s*(-?\d*\.?\d+)\s*px\s*$/', $size, $match ) ) {
+						$value[ $part ] = $match[1] + 0;
+					}
 				}
 				$out['value'] = array_merge( (array) ( $control['default'] ?? array() ), $value );
 				return $out;
@@ -587,6 +899,49 @@ class WMC_Elementor_Schema {
 
 	private static function truthy( $value ) {
 		return in_array( $value, array( true, 1, '1', 'on', 'yes', 'true' ), true );
+	}
+
+	/** "fas fa-star" in the form Elementor stores. Also takes the Font Awesome 6 spelling "fa-solid fa-star". */
+	private static function icon( $value, $label, array $out, callable $fail ) {
+		if ( '' === trim( $value ) ) {
+			$out['value'] = array( 'value' => '', 'library' => '' );
+			return $out;
+		}
+		$value = str_replace( array( 'fa-solid ', 'fa-regular ', 'fa-brands ' ), array( 'fas ', 'far ', 'fab ' ), trim( $value ) );
+		if ( ! preg_match( '/^(fa|fas|far|fab)\s+fa-([a-z0-9-]+)$/', $value, $match ) ) {
+			return $fail();
+		}
+		$prefix = 'fa' === $match[1] ? 'fas' : $match[1];
+		$icons  = self::icons();
+		if ( $icons['fas'] && ! in_array( $match[2], $icons[ $prefix ], true ) ) {
+			$other = array_keys( array_filter( $icons, function ( $names ) use ( $match ) {
+				return in_array( $match[2], $names, true );
+			} ) );
+			if ( ! $other ) {
+				$out['errors'][] = $label . ': there is no icon "' . $match[2] . '". Did you mean: ' . implode( ', ', self::closest( $match[2], array_unique( array_merge( ...array_values( $icons ) ) ) ) ) . '? Search with wmc/elementor-list-choices.';
+				return $out;
+			}
+			$prefix         = $other[0];
+			$out['notes'][] = $label . ': "' . $match[2] . '" exists as "' . $prefix . '", which was used.';
+		}
+		$libraries    = array( 'fas' => 'fa-solid', 'far' => 'fa-regular', 'fab' => 'fa-brands' );
+		$out['value'] = array( 'value' => $prefix . ' fa-' . $match[2], 'library' => $libraries[ $prefix ] );
+		return $out;
+	}
+
+	/** One size, with the cases where a bare number or a text does not mean pixels. */
+	private static function slider( $value, array $control ) {
+		$name = (string) ( $control['name'] ?? '' );
+		// In CSS "line-height: 1.2" is a multiple of the font size; 1.2px would stack the lines.
+		if ( is_numeric( $value ) && 'line_height' === substr( $name, -11 ) ) {
+			return array( 'unit' => $value > 5 ? 'px' : 'em', 'size' => $value + 0 );
+		}
+		if ( in_array( $name, array( 'grid_columns_grid', 'grid_rows_grid' ), true ) && ! is_numeric( $value ) ) {
+			return preg_match( '/^\s*repeat\(\s*(\d+)\s*,\s*1fr\s*\)\s*$/', $value, $match )
+				? array( 'unit' => 'fr', 'size' => (int) $match[1] )
+				: ( preg_match( '/^[\w\s.,%()+*\/-]+$/', $value ) ? array( 'unit' => 'custom', 'size' => trim( $value ) ) : null );
+		}
+		return self::length( $value, $control['default']['unit'] ?? 'px' );
 	}
 
 	/** "20px" to unit and size. Anything Elementor has no unit for is kept as a custom value. */
@@ -617,16 +972,7 @@ class WMC_Elementor_Schema {
 				}
 				$parts[] = $length;
 			}
-			// A bare 0 takes the unit of its neighbours.
-			$units = array_unique( array_column( array_filter( $parts, function ( $part ) {
-				return 0 != $part['size']; // phpcs:ignore Universal.Operators.StrictComparisons
-			} ), 'unit' ) );
-			if ( count( $units ) > 1 ) {
-				$out['errors'][] = $label . ': all sides must use the same unit.';
-				return $out;
-			}
-			$unit  = $units ? reset( $units ) : $unit;
-			$sizes = array_column( $parts, 'size' );
+			list( $unit, $sizes ) = self::one_unit( $parts, $unit );
 			if ( 'gaps' === $control['type'] ) {
 				$map = array( 'row' => $sizes[0], 'column' => $sizes[1] ?? $sizes[0] ); // Same order as CSS gap.
 			} else {
@@ -637,25 +983,24 @@ class WMC_Elementor_Schema {
 				$value += array_fill_keys( $names, $value['size'] );
 			}
 			$unit   = (string) ( $value['unit'] ?? ( $current['unit'] ?? $unit ) );
-			$map    = array();
+			$parts  = array();
 			$filled = array();
 			foreach ( $names as $name ) {
 				$side = $value[ $name ] ?? null;
-				if ( is_string( $side ) && '' !== $side && ! is_numeric( $side ) ) {
-					$length = self::length( $side, $unit );
-					if ( ! $length ) {
-						return $fail();
-					}
-					$unit = isset( $value['unit'] ) ? $unit : $length['unit'];
-					$side = $length['size'];
-				}
 				if ( null === $side || '' === $side ) {
-					$old      = is_array( $current ) && ( $current['unit'] ?? 'px' ) === $unit ? ( $current[ $name ] ?? '' ) : '';
-					$side     = '' !== $old ? $old : 0;
+					$old      = is_array( $current ) ? ( $current[ $name ] ?? '' ) : '';
+					$side     = '' !== $old ? array( 'unit' => $current['unit'] ?? 'px', 'size' => $old ) : 0;
 					$filled[] = $name;
 				}
-				$map[ $name ] = $side;
+				if ( is_scalar( $side ) ) {
+					$side = 'custom' === $unit && ! is_numeric( $side ) ? array( 'unit' => 'custom', 'size' => $side ) : self::length( $side, $unit );
+				}
+				if ( ! $side ) {
+					return $fail();
+				}
+				$parts[ $name ] = $side;
 			}
+			list( $unit, $map ) = self::one_unit( $parts, $unit );
 			if ( count( $filled ) === count( $names ) ) {
 				return $fail();
 			}
@@ -672,6 +1017,21 @@ class WMC_Elementor_Schema {
 		$out['value']    = array( 'unit' => $unit ) + array_replace( array_flip( $names ), $map );
 		$out['value']['isLinked'] = 1 === count( array_unique( $map ) );
 		return $out;
+	}
+
+	/** All sides share one unit in Elementor. Different ones are written out with the unit "custom". */
+	private static function one_unit( array $parts, $default_unit ) {
+		$units = array_unique( array_column( array_filter( $parts, function ( $part ) {
+			return 0 != $part['size']; // A bare 0 takes the unit of its neighbours. phpcs:ignore Universal.Operators.StrictComparisons
+		} ), 'unit' ) );
+		if ( count( $units ) < 2 && array( 'custom' ) !== array_values( $units ) ) {
+			return array( $units ? reset( $units ) : $default_unit, array_map( function ( $part ) {
+				return $part['size'];
+			}, $parts ) );
+		}
+		return array( 'custom', array_map( function ( $part ) {
+			return 'custom' === $part['unit'] && ! is_numeric( $part['size'] ) ? $part['size'] : $part['size'] . ( 'custom' === $part['unit'] ? 'px' : $part['unit'] );
+		}, $parts ) );
 	}
 
 	/** Returns the media array, or an error text. */
@@ -711,8 +1071,16 @@ class WMC_Elementor_Schema {
 		}
 		$used = array();
 		foreach ( $value as $index => $item ) {
+			if ( is_string( $item ) ) { // ["One", "Two"]: the main text of each item.
+				foreach ( $control['fields'] as $name => $field ) {
+					if ( '_id' !== $name && in_array( $field['type'], array( 'text', 'textarea' ), true ) ) {
+						$item = array( $name => $item );
+						break;
+					}
+				}
+			}
 			if ( ! is_array( $item ) ) {
-				$out['errors'][] = $label . '[' . $index . ']: expected an object.';
+				$out['errors'][] = $label . '[' . $index . ']: expected an object with: ' . implode( ', ', array_slice( array_diff( array_keys( $control['fields'] ), array( '_id' ) ), 0, 12 ) ) . '.';
 				continue;
 			}
 			$id     = isset( $item['_id'] ) && is_scalar( $item['_id'] ) ? sanitize_key( (string) $item['_id'] ) : '';
@@ -736,12 +1104,18 @@ class WMC_Elementor_Schema {
 	/**
 	 * @param string $search  Part of a setting name or label.
 	 * @param string $section Only this section.
+	 * @param int    $page    120 settings per page.
 	 */
-	public static function describe( $stack, $search = '', $section = '' ) {
+	public static function describe( $stack, $search = '', $section = '', $page = 1 ) {
 		$settings = array();
 		$sections = array();
 		$types    = array();
-		foreach ( self::controls( $stack ) as $name => $control ) {
+		$controls = self::controls( $stack );
+		$tabs     = array_column( array_filter( $controls, function ( $control ) {
+			return 'section' === $control['type'];
+		} ), 'tab' );
+		$main     = in_array( 'content', $tabs, true ) ? 'content' : ( in_array( 'layout', $tabs, true ) ? 'layout' : ( $tabs[0] ?? 'content' ) ); // Containers have no content tab.
+		foreach ( $controls as $name => $control ) {
 			if ( 'section' === $control['type'] ) {
 				$sections[ $name ] = array( 'label' => wp_strip_all_tags( (string) ( $control['label'] ?? '' ) ), 'tab' => $control['tab'] ?? '', 'settings' => 0 );
 				continue;
@@ -760,7 +1134,7 @@ class WMC_Elementor_Schema {
 				$show = $in === $section;
 			} else {
 				// By default only what the element says or shows; styling is asked for by section.
-				$show = 'content' === ( $sections[ $in ]['tab'] ?? 'content' );
+				$show = ( $sections[ $in ]['tab'] ?? $main ) === $main;
 			}
 			if ( $show ) {
 				$settings[ $name ]         = self::describe_control( $control );
@@ -768,8 +1142,8 @@ class WMC_Elementor_Schema {
 			}
 		}
 		return array(
-			'settings' => array_slice( $settings, 0, 120, true ),
-			'more'     => max( 0, count( $settings ) - 120 ),
+			'settings' => array_slice( $settings, ( $page - 1 ) * 120, 120, true ),
+			'more'     => max( 0, count( $settings ) - $page * 120 ),
 			'formats'  => array_intersect_key( self::FORMATS, $types ),
 			'sections' => array_filter( $sections, function ( $one ) {
 				return $one['settings'] > 0;
@@ -791,13 +1165,13 @@ class WMC_Elementor_Schema {
 			'options'    => count( $options ) > 40 ? array_merge( array_slice( $options, 0, 40 ), array( '…' ) ) : $options,
 			'default'    => is_array( $default ) ? '' : $default,
 			'responsive' => ! empty( $control['is_responsive'] ),
-			'needs'      => isset( $control['condition'] ) ? $control['condition'] : '',
+			'needs'      => $control['condition'] ?? ( empty( $control['conditions']['terms'] ) ? '' : self::conditions_text( $control['conditions'] ) ),
 		);
 		if ( ! empty( $control['fields'] ) ) {
 			$out['fields'] = array();
 			foreach ( $control['fields'] as $name => $field ) {
 				if ( '_id' !== $name && ! in_array( $field['type'], self::UI_TYPES, true ) && ! self::is_device_copy( $name ) ) {
-					$out['fields'][ $name ] = array_filter( array( 'type' => $field['type'], 'options' => self::options( $field ) ) );
+					$out['fields'][ $name ] = array_filter( array( 'type' => $field['type'], 'label' => wp_strip_all_tags( (string) ( $field['label'] ?? '' ) ), 'options' => array_slice( self::options( $field ), 0, 40 ) ) );
 				}
 			}
 		}

@@ -8,7 +8,7 @@
 | `includes/advanced-abilities.php` | Developer, server, backup and security tools, permalinks and slugs |
 | `includes/content-abilities.php` | `wmc/inspect-post` |
 | `includes/activity-abilities.php` | Activity and undo. The shortest example of a module |
-| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, settings checker and safe save |
+| `includes/elementor-abilities.php`, `includes/elementor/` | Elementor tools, settings checker, safe save and page check |
 | `includes/wpbakery-abilities.php` | WPBakery tools |
 | `includes/rankmath-abilities.php`, `includes/yoast-abilities.php` | Rank Math and Yoast tools |
 | `includes/seo-abilities.php`, `includes/seo-settings-abilities.php` | General SEO tools, site-wide SEO settings |
